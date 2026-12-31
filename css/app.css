@@ -1,6 +1,7 @@
 :root{--navy:#0B1E2D;--navy2:#12293B;--gold:#E8B44A;--teal:#1F8A7E;--ink:#1B1F24;--mut:#5B6470;--line:#E4E6EA;--bg:#F2F3F5;--card:#fff;
 --red:#D64541;--amber:#E0A829;--green:#3F9D4A;--brown:#8E4A2E;--grey:#C9CED6}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,-apple-system,sans-serif;padding-bottom:calc(74px + env(safe-area-inset-bottom))}
 a{color:var(--teal)}

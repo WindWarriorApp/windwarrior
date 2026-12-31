@@ -193,6 +193,6 @@ window.addEventListener('hashchange', () => { document.getElementById('drawer').
 document.getElementById('menuBtn').onclick = () => { const d = document.getElementById('drawer'); d.hidden = !d.hidden; };
 document.getElementById('drawer').onclick = e => { if (e.target.id === 'drawer') e.target.hidden = true; };
 document.getElementById('signOut').onclick = signOut;
-let last = null;
-sb.auth.onAuthStateChange((ev, session) => { const id = session ? session.user.id : null; if (id === last && ev !== 'SIGNED_IN') return; last = id; onAuth(session); });
+let last;
+sb.auth.onAuthStateChange((ev, session) => { const id = session ? session.user.id : null; if (id === last && ev !== 'SIGNED_IN') return; last = id; setTimeout(() => onAuth(session), 0); });
 })();
