@@ -92,7 +92,9 @@ async function viewSpot(name) {
 
 function viewHome() {
   const r = app.region(), best = app.spots.filter(s => s.region === r && F(s.name)).map(s => ({ s, rt: WW.rate(s, F(s.name), 0) || { stars: 0 } })).sort((a, b) => b.rt.stars - a.rt.stars)[0];
-  let h = '<div class="home-hero"><img src="assets/crew.png" alt="WindWarrior crew on the water at Green Head"><div><h2>G’day ' + esc((app.member && app.member.name) || '') + '</h2><p style="margin:4px 0 0;color:#B9C8D2">WindWarrior Forecaster – members only. Forecasts, live wind, your GPS sessions and the Kings of every break.</p></div></div>';
+  let h = '<div class="home-hero"><img src="assets/crew.png" alt="WindWarrior crew on the water at Green Head">' +
+    '<div class="brand"><img src="assets/logo-sm.png" alt="WindWarrior logo"><div><div class="app-name">WindWarrior</div><div class="app-sub">Forecaster</div></div><div class="hello">G’day ' + esc((app.member && app.member.name) || '') + '</div></div>' +
+    '<div class="blurb">Members only. Forecasts and the WindWarrior Predictor, live wind, your GPS sessions and the Kings of every break.</div></div>';
   h += regionChips();
   if (best) h += '<a class="item" href="#today"><div class="main"><div class="t">Best today: ' + esc(WW.spotName(best.s.name)) + '</div><div class="d">' + esc(WW.peak(F(best.s.name), Mr(best.s.name), 0)) + '</div></div><div class="rating">' + WW.hands(best.rt.stars) + '</div></a>';
   h += '<div class="list" style="margin-top:8px">' + [['#today', "Today's forecasts", 'Live wind, Predictor rating and guides for every spot'], ['#week', '7 day outlook', 'The best spot each day'], ['#sessions', 'Sessions', 'Your sessions and the crew’s, with GPS wave maps'], ['#kings', 'Kings', 'Leaderboards for every break']]
