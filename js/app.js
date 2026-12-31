@@ -50,7 +50,8 @@ function spotCard(s, d) {
   h += '<div style="margin-top:8px">' + [['Peak Conditions', WW.peak(f, m, d)], ['Break Guide', rt.from != null ? nm + ' ' + String(rt.from).padStart(2, '0') + '–' + String(rt.to).padStart(2, '0') + 'h' : 'No window'], ['Tide Guide', WW.tideGuide(s, f, m, d)], ['Weather Guide', WW.weather(f, d)]]
     .map(([a, b]) => '<div class="row"><span>' + a + '</span><span>' + esc(b) + '</span></div>').join('') + '</div>';
   h += '<div class="section-title"><h3>' + esc(nm) + '</h3><span class="good">Rating ' + rt.stars + ' / 5</span></div><div class="small muted">' + esc(WW.dayLabel(WW.days(f)[d] || '')) + (rt.from != null ? ' · best ' + rt.dir + ' ' + rt.kn + ' kn' : '') + '</div>' + WW.legend + WW.dayChart(s, f, m, d, rt);
-  h += '<p style="margin:10px 0 0"><a class="btn alt" href="#spot-' + encodeURIComponent(s.name) + '">7 day outlook</a></p></article>';
+  if (d === 0) h += '<p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="#day-' + encodeURIComponent(s.name) + '">View detailed forecast</a><a class="btn alt" href="#log-' + encodeURIComponent(s.name) + '">Log a session here</a></p></article>';
+  else h += '<p style="margin:10px 0 0"><a class="btn alt" href="#spot-' + encodeURIComponent(s.name) + '">7 day outlook</a></p></article>';
   return h;
 }
 
@@ -146,7 +147,7 @@ function viewSignIn(msg) {
 async function signOut() { await sb.auth.signOut(); app.user = null; app.member = null; document.getElementById('drawer').hidden = true; viewSignIn({ text: 'Signed out.' }); }
 
 // ---------- router ----------
-const TITLES = { home: 'WindWarrior', today: "Today's Forecasts", week: '7 Day Predictor', sessions: 'Sessions', kings: 'Kings', news: 'News', profile: 'My profile', about: 'About' };
+const TITLES = { upload: 'Upload tracks', home: 'WindWarrior', today: "Today's Forecasts", week: '7 Day Predictor', sessions: 'Sessions', kings: 'Kings', news: 'News', profile: 'My profile', about: 'About' };
 async function render() {
   if (!app.user) return viewSignIn();
   if (!app.member) {
@@ -158,13 +159,16 @@ async function render() {
   if (!app.loadedAt || Date.now() - app.loadedAt > 10 * 60e3) { view.innerHTML = '<p class="loading">Loading forecasts…</p>'; await loadCore(); }
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   const [k, ...rest] = h.split('-'), arg = rest.join('-');
-  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', king: 'kings' }[k] || k;
+  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', king: 'kings', day: 'today', log: 'today', upload: 'sessions' }[k] || k;
   tabs.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   titleEl.textContent = TITLES[tab] || 'WindWarrior';
   try {
     if (k === 'today') viewToday();
     else if (k === 'week') viewWeek();
     else if (k === 'spot') await viewSpot(arg);
+    else if (k === 'day') await WW.viewDay(app, view, arg);
+    else if (k === 'log') WW.viewLog(app, view, arg);
+    else if (k === 'upload') await WW.viewUpload(app, view);
     else if (k === 'sessions') await WW.viewSessions(app, view);
     else if (k === 'session') await WW.viewSession(app, view, arg);
     else if (k === 'wave') await WW.viewWave(app, view, arg);

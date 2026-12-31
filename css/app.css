@@ -105,3 +105,10 @@ input,select,textarea{width:100%;min-height:46px;border:1px solid var(--line);bo
 .home-hero .app-sub{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin-top:3px}
 .home-hero .hello{margin-left:auto;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;text-align:right}
 .home-hero .blurb{padding:14px 16px;color:#D5DEE5;font-size:15px}
+
+/* hour by hour */
+table.hours{width:100%;border-collapse:collapse;font-size:14px}
+table.hours th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;padding:6px 6px;border-bottom:1px solid var(--line)}
+table.hours td{padding:7px 6px;border-bottom:1px solid #F0F1F3;white-space:nowrap}
+table.hours tr.best td{background:#EAF6EC}
+textarea{min-height:96px}

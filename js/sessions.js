@@ -54,7 +54,7 @@ WW.viewSessions = async function (app, el) {
   const { data, error } = await q;
   if (error) { el.innerHTML = '<p class="msg err">' + esc(error.message) + '</p>'; return; }
   const spots = [...new Set(app.spots.map(s => s.name))];
-  let h = '<div class="chips" role="group" aria-label="Show">' + [['mine', 'Mine'], ['all', 'Everyone']].map(([k, t]) =>
+  let h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><a class="btn" href="#upload">Upload GPS tracks</a><a class="btn alt" href="#today">Log a session (pick a spot)</a></p><div class="chips" role="group" aria-label="Show">' + [['mine', 'Mine'], ['all', 'Everyone']].map(([k, t]) =>
     '<button class="chip' + (view === k ? ' on' : '') + '" data-pref="sessView" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
   h += '<label for="spotSel" class="small">Spot</label><select id="spotSel" style="margin:4px 0 14px"><option value="">All spots</option>' +
     spots.map(s => '<option' + (s === spot ? ' selected' : '') + ' value="' + esc(s) + '">' + esc(WW.spotName(s)) + '</option>').join('') + '</select>';
