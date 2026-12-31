@@ -2,7 +2,7 @@
 (function () {
 const { esc } = WW;
 const C = window.WW_CONFIG;
-const sb = supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' } });
+const sb = supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
 const REGIONS = ['Cervantes', 'Newcastle', 'Perth'];
 const REGION_LABEL = { Cervantes: 'Cervantes', Newcastle: 'Newcastle', Perth: 'Perth Metro' };
 const OLD_REGION = { West: 'Cervantes', East: 'Newcastle' };
@@ -119,17 +119,17 @@ function viewAbout() {
 // ---------- sign-in ----------
 function viewSignIn(msg) {
   tabs.hidden = true; titleEl.textContent = 'WindWarrior';
-  view.innerHTML = '<div class="signin"><img src="assets/logo-sm.png" alt="WindWarrior logo"><h2 style="margin:10px 0 4px">Members sign in</h2><p class="muted">Enter the email you use for WindWarrior. We’ll send you a sign-in code.</p>' +
+  view.innerHTML = '<div class="signin"><img src="assets/logo-sm.png" alt="WindWarrior logo"><h2 style="margin:10px 0 4px">Members sign in</h2><p class="muted">Enter the email you use for WindWarrior. We’ll email you a sign-in link.</p>' +
     (msg ? '<p class="msg' + (msg.err ? ' err' : ' ok') + '">' + esc(msg.text) + '</p>' : '') +
-    '<form class="form" id="f1"><label for="em">Email</label><input id="em" type="email" autocomplete="email" required><button class="btn" type="submit">Send code</button></form>' +
-    '<form class="form" id="f2" hidden style="margin-top:16px"><label for="code">Code from the email</label><input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" required><button class="btn" type="submit">Sign in</button><button class="btn alt" type="button" id="back">Use a different email</button></form></div>';
+    '<form class="form" id="f1"><label for="em">Email</label><input id="em" type="email" autocomplete="email" required><button class="btn" type="submit">Email me a sign-in link</button></form>' +
+    '<form class="form" id="f2" hidden style="margin-top:16px"><p class="msg ok">Check your email and tap the sign-in link. It opens WindWarrior signed in. (Check junk mail if it hasn’t arrived in a couple of minutes.)</p><label for="code">Or, if the email shows a code, enter it here</label><input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}"><button class="btn" type="submit">Sign in</button><button class="btn alt" type="button" id="back">Use a different email</button></form></div>';
   const f1 = document.getElementById('f1'), f2 = document.getElementById('f2');
   let email = '';
   f1.onsubmit = async e => {
     e.preventDefault(); email = document.getElementById('em').value.trim().toLowerCase();
     const b = f1.querySelector('button'); b.disabled = true; b.textContent = 'Sending…';
     const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-    b.disabled = false; b.textContent = 'Send code';
+    b.disabled = false; b.textContent = 'Email me a sign-in link';
     if (error) { viewSignIn({ err: 1, text: error.message }); return; }
     f1.hidden = true; f2.hidden = false; document.getElementById('code').focus();
   };
