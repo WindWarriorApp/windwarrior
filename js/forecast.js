@@ -156,7 +156,7 @@ WW.liveChart = function (spot, F, L) {
 };
 
 WW.dayChart = function (spot, F, M, d, rating) {
-  const W = 340, H = 214, o = d * 24, bx = h => 20 + h * 13, by = k => 186 - Math.min(k, 36) * 4.6, sy = m => 186 - m * 73;
+  const W = 340, H = 214, o = d * 24, bx = h => 20 + h * 13, by = k => 186 - Math.min(k, 36) * 4.6, sy = m => 186 - Math.min(m, 4) * 36.5;
   const [sr, ss] = sun(F, d);
   let s = svgOpen(W, H, WW.spotName(spot.name) + ' hourly wind, swell and tide');
   s += '<rect x="18" y="16" width="' + (sr * 13).toFixed(1) + '" height="170" fill="#EEF0F4"/><rect x="' + bx(ss).toFixed(1) + '" y="16" width="' + Math.max(0, bx(24) - bx(ss) - 2).toFixed(1) + '" height="170" fill="#EEF0F4"/>';
@@ -176,7 +176,7 @@ WW.dayChart = function (spot, F, M, d, rating) {
   if (M && M.hourly && M.hourly.sea_level_height_msl) {
     const sl = M.hourly.sea_level_height_msl.slice(o, o + 24);
     s += '<path d="' + sl.map((v, h) => (h ? 'L' : 'M') + (bx(h) + 5.5) + ' ' + (150 - (v || 0) * 120).toFixed(1)).join(' ') + '" fill="none" stroke="#5A62C4" stroke-width="1.4" stroke-dasharray="4 3"/>';
-    s += '<text x="336" y="40" font-size="8" fill="#6B7480" text-anchor="end">2m</text><text x="336" y="113" font-size="8" fill="#6B7480" text-anchor="end">1m</text>';
+    s += '<text x="336" y="43" font-size="8" fill="#6B7480" text-anchor="end">4m</text><text x="336" y="116" font-size="8" fill="#6B7480" text-anchor="end">2m</text>';
   }
   [0, 3, 6, 9, 12, 15, 18, 21].forEach(h => { s += '<text x="' + (bx(h) + 5.5) + '" y="200" font-size="8" fill="#6B7480" text-anchor="middle">' + String(h).padStart(2, '0') + 'h</text>'; });
   return s + '</svg>';
