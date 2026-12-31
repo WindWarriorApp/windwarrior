@@ -52,6 +52,7 @@ WW.viewLog = function (app, el, name) {
     '<label for="lTop">Top speed from your Garmin/Strava (kn, optional)</label><input id="lTop" type="number" inputmode="decimal" min="0" max="60" step="0.1">' +
     '<label for="lDist">Distance sailed (km, optional)</label><input id="lDist" type="number" inputmode="decimal" min="0" max="300" step="0.1">' +
     '<label for="lFile">Attach your track (GPX / FIT / TCX, optional) · <a href="#upload">how to get it</a></label><input id="lFile" type="file" accept=".gpx,.fit,.tcx,.zip,.gz">' +
+    '<label for="lPics">Photos (up to 3, optional)</label><input id="lPics" type="file" accept="image/*" multiple>' +
     '<label for="lCom">Observations</label><textarea id="lCom" rows="4"></textarea>' +
     '<div id="lMsg"></div><button class="btn" type="submit">Save session</button></form></div>';
   document.getElementById('logForm').onsubmit = async e => {
@@ -63,12 +64,15 @@ WW.viewLog = function (app, el, name) {
       let trackPath = null;
       const file = document.getElementById('lFile').files[0];
       if (file) trackPath = await WW.uploadTrack(app, file, 'Log a session: ' + s.name);
+      const pics = [...document.getElementById('lPics').files].slice(0, 3);
+      if (pics.length) b.textContent = 'Uploading photos…';
+      const photos = pics.length ? await WW.uploadPhotos(app, pics) : [];
       const F = (app.fc[s.name + '|wind'] || {}).data, M = (app.fc[s.name + '|marine'] || {}).data, rt = F ? WW.rate(s, F, 0) : null;
       const row = {
         member_email: app.user.email.toLowerCase(), rider_name: (app.member && app.member.name) || app.user.email, location: s.name, started_at: startUtc,
         session_end: v('lEnd') || null, wind_obs: v('lWind') || null, wave_obs: v('lWave') || null, comments: v('lCom') || null,
         sail_size: v('lSail') || null, board_size: v('lBoard') || null, board_type: v('lType') || null, rating: v('lRate') ? Number(v('lRate')) : null,
-        top_speed_kn: v('lTop') ? Number(v('lTop')) : null, distance_km: v('lDist') ? Number(v('lDist')) : null, track_file: trackPath, source: 'App',
+        top_speed_kn: v('lTop') ? Number(v('lTop')) : null, distance_km: v('lDist') ? Number(v('lDist')) : null, track_file: trackPath, photos, source: 'App',
         snapshot: F ? { n: s.name, r: WW.hands(rt && rt.stars), s: WW.peak(F, M, 0) } : null
       };
       app.setPref('lastSail', row.sail_size || ''); app.setPref('lastBoard', row.board_size || ''); app.setPref('lastType', row.board_type || '');
@@ -77,6 +81,34 @@ WW.viewLog = function (app, el, name) {
       location.hash = '#session-' + data.id;
     } catch (err) { msg.innerHTML = '<p class="msg err">Couldn’t save: ' + esc(err.message || err) + '</p>'; b.disabled = false; b.textContent = 'Save session'; }
   };
+};
+
+// ---------- photos ----------
+// Shrink on the phone (longest side 1600 px, JPEG) before upload
+WW.resizeImage = async function (file, max = 1600) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (e) { src = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = URL.createObjectURL(file); }); }
+  const w = src.width, h = src.height, k = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82));
+};
+WW.uploadPhotos = async function (app, files) {
+  const out = [];
+  for (const f of files) {
+    const blob = await WW.resizeImage(f);
+    const path = app.user.id + '/' + (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '_' + out.length) + '.jpg';
+    const { error } = await app.sb.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+    if (error) throw error;
+    out.push(path);
+  }
+  return out;
+};
+WW.photoUrls = async function (app, paths) {
+  if (!paths.length) return {};
+  const { data } = await app.sb.storage.from('photos').createSignedUrls(paths, 3600);
+  const m = {}; (data || []).forEach(x => { if (x.signedUrl) m[x.path] = x.signedUrl; }); return m;
 };
 
 // spot-local "YYYY-MM-DDTHH:MM" → UTC ISO

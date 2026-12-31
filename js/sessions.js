@@ -48,11 +48,12 @@ WW.sessionMap = function (ts, waves, map, focus) {
 WW.viewSessions = async function (app, el) {
   const me = app.user.email.toLowerCase();
   const view = app.pref('sessView', 'mine'), spot = app.pref('sessSpot', '');
-  let q = app.sb.from('session_logs').select('id,member_email,rider_name,location,started_at,rating,source,sail_size,wind_obs,wave_obs').order('started_at', { ascending: false }).limit(300);
+  let q = app.sb.from('session_logs').select('id,member_email,rider_name,location,started_at,rating,source,sail_size,wind_obs,wave_obs,photos').order('started_at', { ascending: false }).limit(300);
   if (view === 'mine') q = q.eq('member_email', me);
   if (spot) q = q.eq('location', spot);
   const { data, error } = await q;
   if (error) { el.innerHTML = '<p class="msg err">' + esc(error.message) + '</p>'; return; }
+  const thumbs = await WW.photoUrls(app, data.filter(x => x.photos && x.photos.length).map(x => x.photos[0]));
   const spots = [...new Set(app.spots.map(s => s.name))];
   let h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><a class="btn" href="#upload">Upload GPS tracks</a><a class="btn alt" href="#today">Log a session (pick a spot)</a></p><div class="chips" role="group" aria-label="Show">' + [['mine', 'Mine'], ['all', 'Everyone']].map(([k, t]) =>
     '<button class="chip' + (view === k ? ' on' : '') + '" data-pref="sessView" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
@@ -60,7 +61,8 @@ WW.viewSessions = async function (app, el) {
     spots.map(s => '<option' + (s === spot ? ' selected' : '') + ' value="' + esc(s) + '">' + esc(WW.spotName(s)) + '</option>').join('') + '</select>';
   h += '<div class="list">' + (data.length ? data.map(x => {
     const sp = app.spots.find(s => s.name === x.location), tz = sp ? sp.tz : 'Australia/Perth';
-    return '<a class="item" href="#session-' + x.id + '"><div class="main"><div class="t">' + esc(WW.spotName(x.location || 'Other')) + ' ' + (x.rating ? '<span class="muted">' + WW.hands(x.rating) + '</span>' : '') + '</div>' +
+    const th = x.photos && x.photos.length && thumbs[x.photos[0]];
+    return '<a class="item" href="#session-' + x.id + '">' + (th ? '<img src="' + esc(th) + '" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none">' : '') + '<div class="main"><div class="t">' + esc(WW.spotName(x.location || 'Other')) + ' ' + (x.rating ? '<span class="muted">' + WW.hands(x.rating) + '</span>' : '') + '</div>' +
       '<div class="d">' + esc(x.rider_name || '') + ' · ' + (x.started_at ? WW.dmy(x.started_at, tz) : '') + (x.sail_size ? ' · ' + esc(x.sail_size) : '') + '</div></div>' +
       (x.source === 'GPS' ? '<span class="badge">GPS</span>' : '') + '</a>';
   }).join('') : '<p class="empty">No sessions yet.</p>') + '</div>';
@@ -99,6 +101,12 @@ WW.viewSession = async function (app, el, id) {
   h += '<div>' + [['Wind (obs)', log.wind_obs ? log.wind_obs + ' kn' : ''], ['Waves (obs)', log.wave_obs ? log.wave_obs + ' m' : ''], ['Sail', log.sail_size], ['Board', [log.board_size, log.board_type].filter(Boolean).join(' · ')], ['Top speed (logged)', log.top_speed_kn ? log.top_speed_kn + ' kn' : ''], ['Distance (logged)', log.distance_km ? log.distance_km + ' km' : '']]
     .filter(x => x[1]).map(([a, b]) => '<div class="row"><span>' + a + '</span><span>' + esc(b) + '</span></div>').join('') + '</div>';
   if (log.comments) h += '<p style="white-space:pre-line">' + esc(log.comments) + '</p>';
+  const mine = (log.member_email || '').toLowerCase() === app.user.email.toLowerCase(), pics = log.photos || [];
+  if (pics.length || mine) {
+    const urls = await WW.photoUrls(app, pics);
+    h += '<div class="pics">' + pics.map(p => '<figure><a href="' + esc(urls[p] || '#') + '" target="_blank" rel="noopener"><img src="' + esc(urls[p] || '') + '" alt="Session photo by ' + esc(log.rider_name || '') + '"></a>' + (mine ? '<button class="btn alt small-btn" data-delpic="' + esc(p) + '">Remove</button>' : '') + '</figure>').join('') + '</div>';
+    if (mine && pics.length < 3) h += '<label for="addPics" class="small">Add photos (up to ' + (3 - pics.length) + ' more)</label><input id="addPics" type="file" accept="image/*" multiple><div id="picMsg"></div>';
+  }
   h += '</div>';
   if (waves.length) h += '<h3 class="day-head">WAVES</h3><div class="list">' + waves.map(w => '<a class="item" href="#wave-' + encodeURIComponent(w.wave_key) + '"><span class="place"><span class="m" style="background:' + WW.WAVE_COLOURS[(w.wave_no - 1) % 10] + ';color:#fff">' + w.wave_no + '</span></span><div class="main"><div class="t">#' + w.wave_no + ' · ' + esc(w.break || w.spot) + '</div><div class="d">' + r(w.secs) + ' s · ' + r(w.metres) + ' m · ' + f1(w.avg_kn) + ' kn avg · ' + (w.turns || 0) + ' turns</div></div></a>').join('') + '</div>';
   if (t && t.spot === 'Thirsty Point' && (t.best_500m_kn || t.gybes_made)) {
@@ -106,6 +114,21 @@ WW.viewSession = async function (app, el, id) {
       .map(([v, l]) => '<div class="num"><b>' + v + '</b><span>' + l + '</span></div>').join('') + '</div></div>';
   }
   el.innerHTML = h;
+  const add = el.querySelector('#addPics');
+  if (add) add.onchange = async () => {
+    const msg = el.querySelector('#picMsg'); msg.innerHTML = '<p class="msg">Uploading…</p>';
+    try {
+      const paths = await WW.uploadPhotos(app, [...add.files].slice(0, 3 - (log.photos || []).length));
+      const { error } = await app.sb.from('session_logs').update({ photos: (log.photos || []).concat(paths) }).eq('id', log.id);
+      if (error) throw error; app.render();
+    } catch (e) { msg.innerHTML = '<p class="msg err">' + esc(e.message || e) + '</p>'; }
+  };
+  el.querySelectorAll('[data-delpic]').forEach(b => b.onclick = async () => {
+    const p = b.dataset.delpic; b.disabled = true;
+    const { error } = await app.sb.from('session_logs').update({ photos: (log.photos || []).filter(x => x !== p) }).eq('id', log.id);
+    if (!error) await app.sb.storage.from('photos').remove([p]);
+    app.render();
+  });
 };
 
 WW.viewWave = async function (app, el, key) {

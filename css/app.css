@@ -115,3 +115,7 @@ textarea{min-height:96px}
 details.how{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;background:#fff}
 details.how summary{font-weight:600;cursor:pointer;min-height:28px}
 details.how ol{margin:8px 0 0;padding-left:20px}details.how li{margin-bottom:6px}details.how p{margin:8px 0 0}
+.pics{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:12px 0}
+.pics figure{margin:0;display:flex;flex-direction:column;gap:6px}
+.pics img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block;background:#E8EAEE}
+.small-btn{min-height:36px;font-size:13px;padding:0 12px}
