@@ -102,7 +102,7 @@ function viewHome() {
 
 async function viewNews() {
   const { data } = await sb.from('news').select('*').eq('approved', true).order('posted_at', { ascending: false });
-  view.innerHTML = (data && data.length ? data.map(n => '<article class="card"><h2 style="font-size:20px">' + esc(n.title) + '</h2><div class="small muted">' + esc(n.posted_by || '') + (n.posted_at ? ' · ' + WW.dmy(n.posted_at, 'Australia/Perth') : '') + '</div><p style="white-space:pre-line">' + esc(n.body) + '</p></article>').join('') : '<p class="empty">No news yet.</p>');
+  view.innerHTML = (data && data.length ? data.map(n => '<article class="card"><h2 style="font-size:20px">' + esc(n.title) + '</h2><div class="small muted">' + esc(n.posted_by || '') + (n.posted_at ? ' · ' + WW.dmy(n.posted_at, 'Australia/Perth') : '') + '</div>' + (n.photo_url ? '<img src="assets/news/' + esc(n.photo_url.split('/').pop()) + '" alt="' + esc(n.title) + '" style="width:100%;border-radius:12px;margin-top:10px" onerror="this.remove()">' : '') + '<p style="white-space:pre-line">' + esc(n.body) + '</p></article>').join('') : '<p class="empty">No news yet.</p>');
 }
 
 function viewProfile() {
