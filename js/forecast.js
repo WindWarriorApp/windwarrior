@@ -55,15 +55,15 @@ WW.rate = function (spot, F, d) {
   const [sr, ss] = sun(F, d);
   let best = null;
   for (let h = 0; h + 2 < 24; h++) {
-    let ok = true, sum = 0, cap = false, zero = false;
+    let ok = true, sum = 0, cap = false, zero = false, minWs = 3;
     for (let i = h; i < h + 3; i++) {
       if (!(i + 1 > sr && i < ss) || W[i] == null || D[i] == null) { ok = false; break; }
       const ds = dirScore(spot, D[i]), ws = windScore(W[i]);
-      if (ds === 0) cap = true; if (ws === 0) zero = true; sum += ds + ws;
+      if (ds === 0) cap = true; if (ws === 0) zero = true; minWs = Math.min(minWs, ws); sum += ds + ws;
     }
     if (!ok) continue;
     let st = Math.round((sum / 3) / 6 * 5 * 2) / 2;
-    if (cap) st = Math.min(st, 1); if (zero) st = 0;
+    if (cap) st = Math.min(st, 1); if (minWs === 1) st = Math.min(st, 2); if (minWs === 2) st = Math.min(st, 3); if (zero) st = 0;  // light wind caps the rating
     const mx = Math.max(W[h], W[h + 1], W[h + 2]);
     if (!best || st > best.stars || (st === best.stars && mx > best.kn)) best = { stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx) };
   }
