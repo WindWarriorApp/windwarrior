@@ -112,3 +112,6 @@ table.hours th{text-align:left;font-size:12px;color:var(--mut);font-weight:600;p
 table.hours td{padding:7px 6px;border-bottom:1px solid #F0F1F3;white-space:nowrap}
 table.hours tr.best td{background:#EAF6EC}
 textarea{min-height:96px}
+details.how{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;background:#fff}
+details.how summary{font-weight:600;cursor:pointer;min-height:28px}
+details.how ol{margin:8px 0 0;padding-left:20px}details.how li{margin-bottom:6px}details.how p{margin:8px 0 0}

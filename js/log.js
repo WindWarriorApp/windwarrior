@@ -51,7 +51,7 @@ WW.viewLog = function (app, el, name) {
     '<label for="lRate">Session rating</label><select id="lRate"><option value=""></option>' + [1, 2, 3, 4, 5].map(n => '<option value="' + n + '">' + '👌🏼'.repeat(n) + '</option>').join('') + '</select>' +
     '<label for="lTop">Top speed from your Garmin/Strava (kn, optional)</label><input id="lTop" type="number" inputmode="decimal" min="0" max="60" step="0.1">' +
     '<label for="lDist">Distance sailed (km, optional)</label><input id="lDist" type="number" inputmode="decimal" min="0" max="300" step="0.1">' +
-    '<label for="lFile">Attach your track (GPX / FIT / TCX, optional)</label><input id="lFile" type="file" accept=".gpx,.fit,.tcx,.zip,.gz">' +
+    '<label for="lFile">Attach your track (GPX / FIT / TCX, optional) · <a href="#upload">how to get it</a></label><input id="lFile" type="file" accept=".gpx,.fit,.tcx,.zip,.gz">' +
     '<label for="lCom">Observations</label><textarea id="lCom" rows="4"></textarea>' +
     '<div id="lMsg"></div><button class="btn" type="submit">Save session</button></form></div>';
   document.getElementById('logForm').onsubmit = async e => {
@@ -100,11 +100,17 @@ WW.uploadTrack = async function (app, file, note) {
 };
 
 // ---------- Upload tracks ----------
+WW.howTo = '<details class="how" open><summary>One session: Strava</summary><img src="assets/strava_howto.jpg" alt="Strava activity page with the three-dots menu open and Export Original highlighted" style="width:100%;border-radius:12px;margin:8px 0">' +
+  '<ol><li>Open <b>strava.com</b> in your phone’s browser (Safari or Chrome), not the Strava app, and tap your session’s title.</li><li>Tap the <b>•••</b> menu → <b>Export Original</b> (best: the watch’s FIT file) or <b>Export GPX</b>. It saves to Downloads / Files.</li><li>Back here, tap <b>Track files</b> below and pick the file.</li></ol></details>' +
+  '<details class="how"><summary>One session: Garmin Connect</summary><ol><li>Open <b>connect.garmin.com</b> in your browser and open the activity.</li><li>Tap the <b>gear</b> (settings) icon → <b>Export Original</b> (a .zip holding the FIT file, upload it as is) or <b>Export to GPX</b>.</li><li>Pick the file below.</li></ol></details>' +
+  '<details class="how"><summary>Your whole history (archive)</summary><p><b>Strava:</b> on strava.com go to <b>Settings → My Account → Download or Delete Your Account → Get Started → Request Your Archive</b>. Strava emails a download link (usually within a few hours). Upload that zip here as it is.</p><p><b>Garmin:</b> in your Garmin account go to <b>Data Management → Export Your Data → Request Data Export</b>. Garmin emails a link, which can take a few days. Upload the zip here.</p><p class="small muted">Files up to 50 MB each. Only sailing sessions from 1 Jan 2023 are kept; runs, rides and anything away from a WindWarrior spot are ignored, and archive zips are not kept once crunched.</p></details>' +
+  '<details class="how"><summary>What happens next</summary><p>Each file is queued and crunched within a few minutes. Your sessions then appear in <b>Sessions</b> with the map, waves, speeds and conditions, and count on the <b>Kings</b> boards. If you already logged that session by hand, the track is attached to your log instead of adding a second one.</p></details>';
+
 WW.viewUpload = async function (app, el) {
   const me = app.user.email.toLowerCase();
   const { data } = await app.sb.from('track_uploads').select('upload_id,track_file,uploaded_at,status').eq('uploaded_by', me).order('uploaded_at', { ascending: false }).limit(50);
   el.innerHTML = '<p><a href="#sessions">‹ Sessions</a></p><div class="card"><h2 style="font-size:22px">Upload GPS tracks</h2>' +
-    '<p class="muted">Upload a single session (GPX, FIT or TCX from your watch, Garmin Connect or Strava’s “Export original”), or your whole history as a Strava / Garmin archive zip. The cruncher finds each sailing session, the spot, your waves, speeds and gybes.</p>' +
+    '<p class="muted">Upload one session, or your whole history in one go. The cruncher finds each sailing session, works out the spot, and counts your waves, speeds and gybes.</p>' + WW.howTo +
     '<form class="form" id="upForm"><label for="upFiles">Track files</label><input id="upFiles" type="file" multiple accept=".gpx,.fit,.tcx,.zip,.gz" required><div id="upMsg"></div><button class="btn" type="submit">Upload</button></form></div>' +
     '<h3 class="day-head">MY UPLOADS</h3><div class="list">' + ((data || []).length ? data.map(u => '<div class="item"><div class="main"><div class="t">' + esc(String(u.track_file || '').split('/').pop().replace(/^[0-9a-f-]{36}_/, '')) + '</div><div class="d">' + esc(u.status || '') + '</div></div><span class="small muted">' + (u.uploaded_at ? WW.dmy(u.uploaded_at, 'Australia/Perth') : '') + '</span></div>').join('') : '<p class="empty">No uploads yet.</p>') + '</div>';
   document.getElementById('upForm').onsubmit = async e => {
