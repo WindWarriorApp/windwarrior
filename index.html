@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WindWarrior</title>
+<meta name="description" content="WindWarrior members app: forecasts and the WindWarrior Predictor, live wind, GPS sessions with wave maps and the Kings leaderboards.">
+<meta name="theme-color" content="#0B1E2D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WindWarrior">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <button id="menuBtn" class="icon-btn" aria-label="Menu">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <h1 id="title">WindWarrior</h1>
+  <span class="icon-btn" aria-hidden="true"></span>
+</header>
+
+<div id="drawer" class="drawer" hidden>
+  <nav aria-label="More">
+    <a href="#profile">My profile</a>
+    <a href="#news">News</a>
+    <a href="#about">About WindWarrior</a>
+    <button id="signOut" type="button">Sign out</button>
+  </nav>
+</div>
+
+<main id="view" tabindex="-1"><p class="loading">Loading…</p></main>
+
+<nav class="tabs" aria-label="Main" id="tabs" hidden>
+  <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>Home</a>
+  <a href="#today" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 9v3l2 1M9 6l1-3h4l1 3M9 18l1 3h4l1-3"/></svg>Today</a>
+  <a href="#week" data-tab="week"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>7 Day</a>
+  <a href="#sessions" data-tab="sessions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11l3 3v13H5z"/><circle cx="12" cy="14" r="3"/><path d="M8 4v4h7V4"/></svg>Sessions</a>
+  <a href="#kings" data-tab="kings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4 4 5-7 5 7 4-4-2 11H5L3 8z"/></svg>Kings</a>
+  <a href="#news" data-tab="news"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>News</a>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/util.js"></script>
+<script src="js/forecast.js"></script>
+<script src="js/sessions.js"></script>
+<script src="js/kings.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

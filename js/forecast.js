@@ -1,0 +1,189 @@
+// Forecasts: WindWarrior Predictor rating, guides, live wind estimate and charts.
+// F = Open-Meteo forecast JSON (spot time zone, knots), M = Open-Meteo marine JSON, obs = gauge reading list.
+(function () {
+const { dir, band, esc, r, hhmm, hr } = WW;
+
+// Live gauge per spot: station name in live_stations + factor (provisional until calibrated)
+const LIVE = {
+  'Hang Over': ['Lancelin (Defence)', 1.35], 'Temples': ['Lancelin (Defence)', 1.35], 'Looney Tunes': ['Lancelin (Defence)', 1.35],
+  'Thirsty Point': ['Lancelin (Defence)', 1.35], 'Kooks': ['Lancelin (Defence)', 1.35], 'Green Head': ['Lancelin (Defence)', 1.35],
+  'Wedge': ['Lancelin (Defence)', 1.0],
+  'Red Head': ['Nobbys', 0.88], 'Blacksmiths': ['Nobbys', 0.88], 'Toowoon Bay': ['Norah Head', 1.0],
+  '16 Footers': ["Mark's Point", 1.0], 'Valentine': ["Mark's Point", 1.0], 'Croudace Bay': ["Mark's Point", 1.0],
+  'Pinnaroo': ['Swanbourne', 1.0], 'Seal Island': ['Swanbourne', 1.0], 'Mettams': ['Swanbourne', 1.0], 'Dutch Inn': ['Swanbourne', 1.0], 'Swan River': ['Swanbourne', 0.9]
+};
+const DISPLAY = { 'Dutch Inn': 'Dutchies', 'Pinnaroo': 'Pinnaroo Point' };
+WW.spotName = n => DISPLAY[n] || n;
+
+// ---------- Predictor rating ----------
+// Direction score 0–3 (0 = no go) and wind score 0–3; stars = best 3 daylight hours, 0–5 in halves.
+function dirScore(spot, d) {
+  if (d == null) return null;
+  const o = spot.options || {};
+  const c = dir(d);
+  if (spot.region === 'Perth' && spot.kind === 'Ocean') {           // Kev's interim Perth rules (30 Dec)
+    if (['S', 'SSE', 'SSW'].includes(c)) return 3;
+    if (c === 'SW') return 2;
+    if (['WSW', 'W'].includes(c)) return 1;
+    if (d >= 45 && d <= 124) return 0;                                  // easterlies: no go
+    return 1;
+  }
+  if (spot.kind === 'River') return (d >= 160 && d <= 290) ? 3 : 2;
+  if (o.flat || spot.facing == null) {                                  // Thirsty Point: almost any direction, best SE round to NW
+    if (d >= 124 && d <= 326) return 3;
+    if (d >= 34 && d < 124) return 1;
+    return 2;
+  }
+  const rel = Math.abs((((d - spot.facing) % 360) + 540) % 360 - 180);  // 0 straight onshore, 180 straight offshore
+  if (rel < 35) return 0;
+  if (rel < 65) return 1;
+  if (rel <= 150) return 3;
+  return spot.kind === 'Lake' ? 1 : 0;
+}
+const windScore = w => { const k = Math.round(w); return k < 12 ? 0 : k < 15 ? 1 : k < 18 ? 2 : k <= 25 ? 3 : k <= 30 ? 2 : 1; };
+WW.dirScore = dirScore;
+
+function sun(F, d) {
+  let sr = hr(F && F.daily && F.daily.sunrise && F.daily.sunrise[d]), ss = hr(F && F.daily && F.daily.sunset && F.daily.sunset[d]);
+  return [sr == null ? 6 : sr, ss == null ? 19 : ss];
+}
+WW.sun = sun;
+
+WW.rate = function (spot, F, d) {
+  if (!F || !F.hourly) return null;
+  const o = d * 24, W = F.hourly.wind_speed_10m.slice(o, o + 24), D = F.hourly.wind_direction_10m.slice(o, o + 24);
+  const [sr, ss] = sun(F, d);
+  let best = null;
+  for (let h = 0; h + 2 < 24; h++) {
+    let ok = true, sum = 0, cap = false, zero = false;
+    for (let i = h; i < h + 3; i++) {
+      if (!(i + 1 > sr && i < ss) || W[i] == null || D[i] == null) { ok = false; break; }
+      const ds = dirScore(spot, D[i]), ws = windScore(W[i]);
+      if (ds === 0) cap = true; if (ws === 0) zero = true; sum += ds + ws;
+    }
+    if (!ok) continue;
+    let st = Math.round((sum / 3) / 6 * 5 * 2) / 2;
+    if (cap) st = Math.min(st, 1); if (zero) st = 0;
+    const mx = Math.max(W[h], W[h + 1], W[h + 2]);
+    if (!best || st > best.stars || (st === best.stars && mx > best.kn)) best = { stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx) };
+  }
+  return best || { stars: 0, from: null, to: null, dir: '', kn: 0 };
+};
+
+// ---------- guides ----------
+WW.peak = function (F, M, d) {
+  if (!F || !F.hourly) return '–';
+  const o = d * 24, [sr, ss] = sun(F, d); let bi = -1, bw = -1;
+  for (let h = Math.ceil(sr); h < ss && h < 24; h++) { const w = F.hourly.wind_speed_10m[o + h]; if (w != null && w > bw) { bw = w; bi = h; } }
+  if (bi < 0) return '–';
+  const g = F.hourly.wind_gusts_10m ? F.hourly.wind_gusts_10m[o + bi] : null;
+  let s = r(bw) + (g ? '–' + r(g) : '') + ' kn ' + dir(F.hourly.wind_direction_10m[o + bi]);
+  if (M && M.hourly && M.hourly.swell_wave_height) {
+    const sh = M.hourly.swell_wave_height[o + bi], sd = M.hourly.swell_wave_direction[o + bi], sp = M.hourly.swell_wave_period[o + bi];
+    if (sh != null) s += ' · ' + sh.toFixed(1) + ' m ' + dir(sd) + ' swell' + (sp ? ' ' + Math.round(sp) + ' s' : '');
+  }
+  return s;
+};
+WW.tideGuide = function (spot, F, M, d) {
+  if (!M || !M.hourly || !M.hourly.sea_level_height_msl) return spot.kind === 'Ocean' ? '–' : 'Flat water';
+  const o = d * 24, off = Number(spot.tide_offset) || 0, L = M.hourly.sea_level_height_msl.slice(o, o + 24), [sr, ss] = sun(F, d), out = [];
+  for (let h = 1; h < 23; h++) {
+    const a = L[h - 1], b = L[h], c = L[h + 1]; if (a == null || b == null || c == null) continue;
+    if (h + 1 < sr - 1 || h > ss + 1) continue;
+    if ((b <= a && b < c) || (b >= a && b > c)) out.push((b + off).toFixed(2) + 'm @ ' + hhmm(h));
+  }
+  return out.length ? out.join(' | ') : '–';
+};
+WW.weather = function (F, d) {
+  if (!F || !F.daily) return '–';
+  const t = F.daily.temperature_2m_max && F.daily.temperature_2m_max[d], ss = hr(F.daily.sunset && F.daily.sunset[d]);
+  return 'Max Temp ' + (t == null ? '–' : t.toFixed(1)) + (ss != null ? ' | Sunset ' + hhmm(ss) : '');
+};
+WW.days = F => (F && F.daily && F.daily.time) ? F.daily.time : [];
+
+// ---------- live estimate ----------
+function parseObs(name, data) {
+  if (!data) return [];
+  if (data.observations && data.observations.data) {                    // BOM
+    return data.observations.data.map(o => {
+      const t = String(o.local_date_time_full || '');
+      return { t, day: t.slice(0, 8), h: +t.slice(8, 10) + (+t.slice(10, 12)) / 60, kn: o.wind_spd_kt, gust: o.gust_kt, deg: WW.deg(o.wind_dir) };
+    }).filter(o => o.kn != null);
+  }
+  if (data.wlatest != null || data.wspeed != null) {                     // LMYC (Mark's Point) steelSeries
+    const now = WW.localParts(Date.now(), 'Australia/Sydney');
+    return [{ t: '', day: now.y + now.m + now.d, h: +now.H + (+now.M) / 60, kn: Number(data.wlatest), gust: Number(data.wgust), deg: Number(data.avgbearing != null ? data.avgbearing : data.bearing) }];
+  }
+  return [];
+}
+WW.live = function (spot, cache) {
+  const m = LIVE[spot.name]; if (!m) return null;
+  const st = cache[m[0] + '|live']; if (!st) return null;
+  const obs = parseObs(m[0], st.data); if (!obs.length) return null;
+  const f = m[1], o = obs[0];
+  return { station: m[0], factor: f, kn: o.kn * f, gust: o.gust != null ? o.gust * f : null, deg: o.deg, h: o.h, day: o.day, raw: o, obs, fetched: st.fetched_at };
+};
+
+// ---------- charts ----------
+const svgOpen = (w, h, label) => '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(label) + '">';
+const arrow = (x, y, deg, col, s) => '<g transform="translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ') rotate(' + (((deg || 0) + 180) % 360) + ')"><path d="M0 ' + (-6 * s) + ' L' + (4 * s) + ' ' + (3 * s) + ' L0 ' + s + ' L' + (-4 * s) + ' ' + (3 * s) + ' Z" fill="' + col + '"/></g>';
+
+WW.liveChart = function (spot, F, L) {
+  const W = 340, H = 200, nowH = L.h, h0 = 6, h1 = 20;
+  const x = h => 28 + (h - h0) / (h1 - h0) * 300, y = k => 160 - Math.min(k, 35) * 4;
+  let s = svgOpen(W, H, WW.spotName(spot.name) + ' live wind estimate and forecast');
+  [0, 10, 20, 30].forEach(k => { s += '<line x1="22" x2="334" y1="' + y(k) + '" y2="' + y(k) + '" stroke="#E8EAEE"/><text x="14" y="' + (y(k) + 3) + '" font-size="9" fill="#6B7480" text-anchor="middle">' + k + '</text>'; });
+  const nx = Math.max(28, Math.min(328, x(nowH)));
+  s += '<line x1="' + nx + '" x2="' + nx + '" y1="14" y2="166" stroke="#8A929C" stroke-dasharray="3 3"/><text x="' + nx + '" y="10" font-size="9" font-weight="700" fill="#1B1F24" text-anchor="middle">NOW ' + WW.ampm(nowH) + '</text>';
+  if (F && F.hourly) {
+    let p = ''; for (let h = Math.floor(nowH); h <= h1; h++) { const k = F.hourly.wind_speed_10m[h]; if (k == null || h < h0) continue; p += (p ? 'L' : 'M') + x(h).toFixed(1) + ' ' + y(k).toFixed(1); }
+    s += '<path d="' + p + '" fill="none" stroke="#8C93C9" stroke-width="1.6" stroke-dasharray="4 4"/>';
+  }
+  const pts = L.obs.filter(o => o.day === L.day && o.h >= h0 && o.h <= h1).map(o => ({ h: o.h, k: o.kn * L.factor })).reverse();
+  for (let i = 1; i < pts.length; i++) s += '<line x1="' + x(pts[i - 1].h).toFixed(1) + '" y1="' + y(pts[i - 1].k).toFixed(1) + '" x2="' + x(pts[i].h).toFixed(1) + '" y2="' + y(pts[i].k).toFixed(1) + '" stroke="' + band((pts[i - 1].k + pts[i].k) / 2) + '" stroke-width="2.6" stroke-linecap="round"/>';
+  const ny = Math.min(118, Math.max(48, y(L.kn))), col = band(L.kn);
+  s += '<circle cx="' + nx + '" cy="' + ny + '" r="31" fill="#fff" stroke="' + col + '" stroke-width="5"/>' + arrow(nx, ny - 21, L.deg, '#1B1F24', 1.4);
+  s += '<text x="' + nx + '" y="' + (ny - 8) + '" font-size="9" fill="#1B1F24" text-anchor="middle">' + dir(L.deg) + '</text><text x="' + nx + '" y="' + (ny + 7) + '" font-size="13" font-weight="700" fill="' + col + '" text-anchor="middle">' + r(L.kn) + ' kn</text>';
+  if (L.gust != null) s += '<text x="' + nx + '" y="' + (ny + 18) + '" font-size="8" fill="#5B6470" text-anchor="middle">' + r(L.gust) + ' gust</text>';
+  for (let h = h0; h <= h1; h += 2) {
+    let d = null, fc = h > nowH;
+    if (!fc) { const o = L.obs.find(o => o.day === L.day && Math.abs(o.h - h) < 0.5); d = o ? o.deg : null; }
+    else if (F && F.hourly) d = F.hourly.wind_direction_10m[h];
+    if (d == null) continue;
+    s += arrow(x(h), 174, d, fc ? '#9AA1AB' : '#1B1F24', 1) + '<text x="' + x(h).toFixed(1) + '" y="186" font-size="8" fill="#4A525C" text-anchor="middle">' + dir(d) + '</text><text x="' + x(h).toFixed(1) + '" y="196" font-size="8" fill="#6B7480" text-anchor="middle">' + WW.ampm(h) + (fc ? ' fc' : '') + '</text>';
+  }
+  return s + '</svg>';
+};
+
+WW.dayChart = function (spot, F, M, d, rating) {
+  const W = 340, H = 214, o = d * 24, bx = h => 20 + h * 13, by = k => 186 - Math.min(k, 36) * 4.6, sy = m => 186 - m * 73;
+  const [sr, ss] = sun(F, d);
+  let s = svgOpen(W, H, WW.spotName(spot.name) + ' hourly wind, swell and tide');
+  s += '<rect x="18" y="16" width="' + (sr * 13).toFixed(1) + '" height="170" fill="#EEF0F4"/><rect x="' + bx(ss).toFixed(1) + '" y="16" width="' + Math.max(0, bx(24) - bx(ss) - 2).toFixed(1) + '" height="170" fill="#EEF0F4"/>';
+  [0, 10, 20, 30].forEach(k => { s += '<line x1="18" x2="332" y1="' + by(k) + '" y2="' + by(k) + '" stroke="#E4E6EA"/><text x="9" y="' + (by(k) + 3) + '" font-size="8" fill="#6B7480" text-anchor="middle">' + k + '</text>'; });
+  const Wd = F.hourly.wind_speed_10m.slice(o, o + 24), Dd = F.hourly.wind_direction_10m.slice(o, o + 24);
+  // good / OK strip
+  Wd.forEach((k, h) => { const ds = dirScore(spot, Dd[h]); if (k >= 12 && ds >= 2 && h + 1 > sr && h < ss) s += '<rect x="' + (bx(h) - 1) + '" y="6" width="13" height="5" fill="' + (ds === 3 && k >= 15 ? '#3F9D4A' : '#E0A829') + '"/>'; });
+  if (M && M.hourly && M.hourly.swell_wave_height) {
+    const sw = M.hourly.swell_wave_height.slice(o, o + 24);
+    s += '<path d="M' + bx(0) + ' 186 ' + sw.map((m, h) => 'L' + (bx(h) + 5.5) + ' ' + sy(m || 0).toFixed(1)).join(' ') + ' L' + (bx(23) + 11) + ' 186 Z" fill="#A9D8F0" fill-opacity=".75"/>';
+  }
+  Wd.forEach((k, h) => {
+    if (k == null) return; const yy = by(k), c = dirScore(spot, Dd[h]) === 0 ? '#C9CED6' : band(k), tc = (c === '#C9CED6' || c === '#E0A829') ? '#1B1F24' : '#fff';
+    s += '<rect x="' + bx(h) + '" y="' + yy.toFixed(1) + '" width="11" height="' + (186 - yy).toFixed(1) + '" rx="1.5" fill="' + c + '"/>';
+    if (186 - yy > 11) s += '<text x="' + (bx(h) + 5.5) + '" y="' + (yy + 9).toFixed(1) + '" font-size="7" font-weight="700" fill="' + tc + '" text-anchor="middle">' + Math.round(k) + '</text>';
+  });
+  if (M && M.hourly && M.hourly.sea_level_height_msl) {
+    const sl = M.hourly.sea_level_height_msl.slice(o, o + 24);
+    s += '<path d="' + sl.map((v, h) => (h ? 'L' : 'M') + (bx(h) + 5.5) + ' ' + (150 - (v || 0) * 120).toFixed(1)).join(' ') + '" fill="none" stroke="#5A62C4" stroke-width="1.4" stroke-dasharray="4 3"/>';
+    s += '<text x="336" y="40" font-size="8" fill="#6B7480" text-anchor="end">2m</text><text x="336" y="113" font-size="8" fill="#6B7480" text-anchor="end">1m</text>';
+  }
+  [0, 3, 6, 9, 12, 15, 18, 21].forEach(h => { s += '<text x="' + (bx(h) + 5.5) + '" y="200" font-size="8" fill="#6B7480" text-anchor="middle">' + String(h).padStart(2, '0') + 'h</text>'; });
+  return s + '</svg>';
+};
+
+WW.legend = '<div class="small muted" style="display:flex;gap:10px;flex-wrap:wrap">' +
+  [['#3F9D4A', 'Wind'], ['#A9D8F0', 'Swell'], ['#C9CED6', 'No-go direction'], ['#E0A829', 'OK'], ['#3F9D4A', 'Good']].map(([c, t], i) =>
+    '<span style="display:flex;align-items:center;gap:4px"><span style="width:' + (i > 2 ? 10 : 8) + 'px;height:' + (i > 2 ? 4 : 8) + 'px;background:' + c + ';display:inline-block"></span>' + t + '</span>').join('') +
+  '<span style="display:flex;align-items:center;gap:4px"><span style="width:10px;border-top:2px dashed #5A62C4;display:inline-block"></span>Tide</span></div>';
+})();

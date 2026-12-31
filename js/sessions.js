@@ -1,0 +1,121 @@
+// Sessions: list (Mine / Everyone), session page with GPS map, waves and stats
+(function () {
+const { esc, r, f1 } = WW;
+
+// Satellite map backdrops (bounds N,S,W,E from the Glide Spot Maps table)
+WW.mapFor = function (spot, maps) {
+  const m = maps.find(x => x.spot === spot); if (!m || !m.bounds) return null;
+  const [n, s, w, e] = m.bounds.split(',').map(Number);
+  return { n, s, w, e, img: 'assets/maps/' + WW.slug(spot) + '.jpg' };
+};
+
+// Draw route + waves. Zooms to the waves (1.6× their spread, at least ~450 m).
+WW.sessionMap = function (ts, waves, map, focus) {
+  const tracks = WW.decode(ts && ts.track_polyline);
+  const rides = waves.map(w => ({ w, pts: WW.decode(w.path_polyline)[0] || [] })).filter(x => x.pts.length > 1);
+  const all = (focus ? rides.filter(x => x.w.wave_key === focus.wave_key) : rides).flatMap(x => x.pts);
+  const base = all.length ? all : tracks.flat();
+  if (!base.length) return '';
+  let n = Math.max(...base.map(p => p[0])), s = Math.min(...base.map(p => p[0])), e = Math.max(...base.map(p => p[1])), w = Math.min(...base.map(p => p[1]));
+  const lat0 = (n + s) / 2, kx = Math.cos(lat0 * Math.PI / 180) * 111320, ky = 110540;
+  const minM = focus ? 260 : 450;
+  let cw = Math.max((e - w) * kx * 1.6, minM), ch = Math.max((n - s) * ky * 1.6, minM * 0.7);
+  if (cw / ch < 1.3) cw = ch * 1.3; else ch = cw / 1.3;
+  const cx = (e + w) / 2, cy = (n + s) / 2;
+  w = cx - cw / 2 / kx; e = cx + cw / 2 / kx; n = cy + ch / 2 / ky; s = cy - ch / 2 / ky;
+  const VW = 600, VH = Math.round(600 / 1.3);
+  const X = lon => ((lon - w) / (e - w) * VW).toFixed(1), Y = lat => ((n - lat) / (n - s) * VH).toFixed(1);
+  let svg = '<svg class="chart" viewBox="0 0 ' + VW + ' ' + VH + '" role="img" aria-label="Session map with wave rides">';
+  svg += '<rect width="' + VW + '" height="' + VH + '" fill="#24384a"/>';
+  if (map) svg += '<image href="' + map.img + '" x="' + X(map.w) + '" y="' + Y(map.n) + '" width="' + (X(map.e) - X(map.w)).toFixed(1) + '" height="' + (Y(map.s) - Y(map.n)).toFixed(1) + '" preserveAspectRatio="none"/>';
+  tracks.forEach(t => { svg += '<polyline points="' + t.map(p => X(p[1]) + ',' + Y(p[0])).join(' ') + '" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3" stroke-linejoin="round"/>'; });
+  rides.forEach(({ w: wv, pts }) => {
+    const c = WW.WAVE_COLOURS[(wv.wave_no - 1) % 10], dim = focus && focus.wave_key !== wv.wave_key;
+    svg += '<polyline points="' + pts.map(p => X(p[1]) + ',' + Y(p[0])).join(' ') + '" fill="none" stroke="' + c + '" stroke-width="' + (dim ? 2 : 5) + '" stroke-opacity="' + (dim ? .35 : 1) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+    if (!dim) {
+      const a = pts[0], b = pts[pts.length - 1], p2 = pts[pts.length - 2];
+      const ang = Math.atan2(Y(b[0]) - Y(p2[0]), X(b[1]) - X(p2[1])) * 180 / Math.PI;
+      svg += '<g transform="translate(' + X(b[1]) + ',' + Y(b[0]) + ') rotate(' + ang.toFixed(0) + ')"><path d="M0 0 L-12 -6 L-12 6 Z" fill="' + c + '"/></g>';
+      svg += '<circle cx="' + X(a[1]) + '" cy="' + Y(a[0]) + '" r="10" fill="' + c + '" stroke="#fff" stroke-width="2"/><text x="' + X(a[1]) + '" y="' + (+Y(a[0]) + 4) + '" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">' + wv.wave_no + '</text>';
+    }
+  });
+  // 50 m / 100 m scale bar
+  const sc = focus ? 50 : 100, px = sc * kx / kx / ((e - w) * kx) * VW;
+  svg += '<rect x="14" y="' + (VH - 30) + '" width="' + (px + 50) + '" height="20" rx="4" fill="rgba(0,0,0,.55)"/><line x1="20" x2="' + (20 + px) + '" y1="' + (VH - 20) + '" y2="' + (VH - 20) + '" stroke="#fff" stroke-width="3"/><text x="' + (26 + px) + '" y="' + (VH - 16) + '" font-size="11" fill="#fff">' + sc + ' m</text>';
+  return svg + '</svg>';
+};
+
+WW.viewSessions = async function (app, el) {
+  const me = app.user.email.toLowerCase();
+  const view = app.pref('sessView', 'mine'), spot = app.pref('sessSpot', '');
+  let q = app.sb.from('session_logs').select('id,member_email,rider_name,location,started_at,rating,source,sail_size,wind_obs,wave_obs').order('started_at', { ascending: false }).limit(300);
+  if (view === 'mine') q = q.eq('member_email', me);
+  if (spot) q = q.eq('location', spot);
+  const { data, error } = await q;
+  if (error) { el.innerHTML = '<p class="msg err">' + esc(error.message) + '</p>'; return; }
+  const spots = [...new Set(app.spots.map(s => s.name))];
+  let h = '<div class="chips" role="group" aria-label="Show">' + [['mine', 'Mine'], ['all', 'Everyone']].map(([k, t]) =>
+    '<button class="chip' + (view === k ? ' on' : '') + '" data-pref="sessView" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
+  h += '<label for="spotSel" class="small">Spot</label><select id="spotSel" style="margin:4px 0 14px"><option value="">All spots</option>' +
+    spots.map(s => '<option' + (s === spot ? ' selected' : '') + ' value="' + esc(s) + '">' + esc(WW.spotName(s)) + '</option>').join('') + '</select>';
+  h += '<div class="list">' + (data.length ? data.map(x => {
+    const sp = app.spots.find(s => s.name === x.location), tz = sp ? sp.tz : 'Australia/Perth';
+    return '<a class="item" href="#session-' + x.id + '"><div class="main"><div class="t">' + esc(WW.spotName(x.location || 'Other')) + ' ' + (x.rating ? '<span class="muted">' + WW.hands(x.rating) + '</span>' : '') + '</div>' +
+      '<div class="d">' + esc(x.rider_name || '') + ' · ' + (x.started_at ? WW.dmy(x.started_at, tz) : '') + (x.sail_size ? ' · ' + esc(x.sail_size) : '') + '</div></div>' +
+      (x.source === 'GPS' ? '<span class="badge">GPS</span>' : '') + '</a>';
+  }).join('') : '<p class="empty">No sessions yet.</p>') + '</div>';
+  el.innerHTML = h;
+  el.querySelector('#spotSel').onchange = e => { app.setPref('sessSpot', e.target.value); app.render(); };
+};
+
+async function loadGps(app, log) {
+  const sp = app.spots.find(s => s.name === log.location), tz = sp ? sp.tz : 'Australia/Perth';
+  const day = WW.isoDay(log.started_at, tz);
+  const { data: ts } = await app.sb.from('track_sessions').select('*').eq('member_email', log.member_email).eq('session_date', day).eq('spot', log.location).order('start_utc').limit(1);
+  const t = ts && ts[0]; if (!t) return { t: null, waves: [] };
+  const { data: waves } = await app.sb.from('waves').select('*').eq('session_group', t.session_group).eq('member_email', log.member_email).order('wave_no');
+  return { t, waves: waves || [] };
+}
+
+WW.viewSession = async function (app, el, id) {
+  const { data: log, error } = await app.sb.from('session_logs').select('*').eq('id', id).single();
+  if (error || !log) { el.innerHTML = '<p class="msg err">Session not found.</p>'; return; }
+  const sp = app.spots.find(s => s.name === log.location) || {}, tz = sp.tz || 'Australia/Perth';
+  const { t, waves } = await loadGps(app, log);
+  app.cache.lastWaves = { log, t, waves };
+  let h = '<p><a href="#sessions">‹ Sessions</a></p><div class="card"><h2 style="font-size:24px">' + esc(WW.spotName(log.location || 'Other')) + '</h2>';
+  h += '<div class="muted">' + esc(log.rider_name || '') + ' · ' + WW.dmy(log.started_at, tz) + ' · ' + WW.localParts(log.started_at, tz).H + ':' + WW.localParts(log.started_at, tz).M + (log.session_end ? '–' + esc(log.session_end) : '') + '</div>';
+  if (log.rating) h += '<div class="rating" style="margin-top:4px">' + WW.hands(log.rating) + '</div>';
+  if (t && t.conditions) h += '<p class="small muted" style="margin:10px 0 0">' + esc(t.conditions) + '</p>';
+  else if (log.snapshot && log.snapshot.s) h += '<p class="small muted" style="margin:10px 0 0">Forecast: ' + esc(log.snapshot.s) + '</p>';
+  if (t) {
+    const map = WW.mapFor(t.spot, app.maps);
+    h += '<div class="map-wrap" style="margin-top:12px">' + WW.sessionMap(t, waves, map) + '</div>';
+    if (waves.length) h += '<div class="legend">' + waves.map(w => '<span><i style="background:' + WW.WAVE_COLOURS[(w.wave_no - 1) % 10] + '"></i>#' + w.wave_no + ' ' + r(w.secs) + ' s · ' + r(w.metres) + ' m · ' + (w.turns || 0) + ' turns</span>').join('') + '</div>';
+    h += '<div class="nums">' + [[t.waves || 0, 'Waves'], [f1(t.distance_km) + ' km', 'Distance'], [Math.floor((t.minutes || 0) / 60) + 'h ' + String(Math.round((t.minutes || 0) % 60)).padStart(2, '0'), 'On the water'], [f1(t.top_speed_kn) + ' kn', 'Top speed'], [f1(t.best_10s_kn) + ' kn', 'Best 10 s']]
+      .map(([v, l]) => '<div class="num"><b>' + v + '</b><span>' + l + '</span></div>').join('') + '</div>';
+    if (t.part) h += '<p class="small muted">' + esc(t.part) + '</p>';
+  }
+  h += '<div>' + [['Wind (obs)', log.wind_obs ? log.wind_obs + ' kn' : ''], ['Waves (obs)', log.wave_obs ? log.wave_obs + ' m' : ''], ['Sail', log.sail_size], ['Board', [log.board_size, log.board_type].filter(Boolean).join(' · ')], ['Top speed (logged)', log.top_speed_kn ? log.top_speed_kn + ' kn' : ''], ['Distance (logged)', log.distance_km ? log.distance_km + ' km' : '']]
+    .filter(x => x[1]).map(([a, b]) => '<div class="row"><span>' + a + '</span><span>' + esc(b) + '</span></div>').join('') + '</div>';
+  if (log.comments) h += '<p style="white-space:pre-line">' + esc(log.comments) + '</p>';
+  h += '</div>';
+  if (waves.length) h += '<h3 class="day-head">WAVES</h3><div class="list">' + waves.map(w => '<a class="item" href="#wave-' + encodeURIComponent(w.wave_key) + '"><span class="place"><span class="m" style="background:' + WW.WAVE_COLOURS[(w.wave_no - 1) % 10] + ';color:#fff">' + w.wave_no + '</span></span><div class="main"><div class="t">#' + w.wave_no + ' · ' + esc(w.break || w.spot) + '</div><div class="d">' + r(w.secs) + ' s · ' + r(w.metres) + ' m · ' + f1(w.avg_kn) + ' kn avg · ' + (w.turns || 0) + ' turns</div></div></a>').join('') + '</div>';
+  if (t && t.spot === 'Thirsty Point' && (t.best_500m_kn || t.gybes_made)) {
+    h += '<div class="card"><h3>Speed &amp; gybes</h3><div class="nums">' + [[f1(t.best_500m_kn), 'Best 500 m (kn)'], [f1(t.best_nm_kn), 'Nautical mile (kn)'], [f1(t.best_hour_kn), 'Best hour (kn)'], [f1(t.alpha_500_kn), 'Alpha 500 (kn)'], [t.gybes_made || 0, 'Gybes made'], [t.gybes_dropped || 0, 'Gybes dropped'], [t.gybe_streak || 0, 'Clean-gybe streak'], [r(t.longest_run_m) + ' m', 'Longest run']]
+      .map(([v, l]) => '<div class="num"><b>' + v + '</b><span>' + l + '</span></div>').join('') + '</div></div>';
+  }
+  el.innerHTML = h;
+};
+
+WW.viewWave = async function (app, el, key) {
+  const { data: w } = await app.sb.from('waves').select('*').eq('wave_key', key).single();
+  if (!w) { el.innerHTML = '<p class="msg err">Wave not found.</p>'; return; }
+  const { data: all } = await app.sb.from('waves').select('*').eq('session_group', w.session_group).eq('member_email', w.member_email).order('wave_no');
+  const { data: ts } = await app.sb.from('track_sessions').select('track_polyline,spot').eq('session_group', w.session_group).eq('member_email', w.member_email).limit(1);
+  const map = WW.mapFor(w.spot, app.maps);
+  el.innerHTML = '<p><a href="javascript:history.back()">‹ Back</a></p><div class="card"><h2 style="font-size:22px">#' + w.wave_no + ' · ' + esc(w.break || w.spot) + '</h2><div class="muted">' + esc(w.rider_name) + ' · ' + WW.dmyIso(w.wave_date) + ' · ' + String(w.start_local || '').slice(11, 16) + '</div>' +
+    '<div class="map-wrap" style="margin-top:12px">' + WW.sessionMap(ts && ts[0], all || [w], map, w) + '</div>' +
+    '<div class="nums">' + [[r(w.secs) + ' s', 'Ride'], [r(w.metres) + ' m', 'Distance'], [f1(w.avg_kn) + ' kn', 'Average'], [f1(w.top_kn) + ' kn', 'Top'], [w.turns || 0, 'Turns']].map(([v, l]) => '<div class="num"><b>' + v + '</b><span>' + l + '</span></div>').join('') + '</div></div>';
+};
+})();

@@ -1,0 +1,74 @@
+// Kings leaderboards. King points: each wave 5 + metres/10 + 5 per turn; a session scores its best 3 waves.
+// Season = 1 Sep – 30 Apr (Perth calendar); each rider shown once (their best), top 5; private sessions excluded.
+(function () {
+const { esc, r } = WW;
+
+function period(p) {
+  const now = new Date(Date.now() + 8 * 3600e3), Y = now.getUTCFullYear(), M = now.getUTCMonth() + 1;
+  if (p === 'season') { const sy = M >= 9 ? Y : Y - 1; return { from: sy + '-09-01', to: (sy + 1) + '-04-30', label: 'Season ' + sy + '/' + String(sy + 1).slice(2) + (M >= 5 && M <= 8 ? ' (last season)' : '') }; }
+  if (p === 'month') { const mm = String(M).padStart(2, '0'); return { from: Y + '-' + mm + '-01', to: Y + '-' + mm + '-31', label: now.toLocaleString('en-AU', { month: 'long', timeZone: 'UTC' }) + ' ' + Y }; }
+  return { from: '2023-01-01', to: '9999-12-31', label: 'All-time' };
+}
+
+function top5(rows) {
+  const best = {};
+  rows.forEach(x => { if (x.v > 0 && (!best[x.who] || x.v > best[x.who].v)) best[x.who] = x; });
+  return Object.values(best).sort((a, b) => b.v - a.v).slice(0, 5);
+}
+
+function compute(board, W, S, p) {
+  const { from, to } = period(p), inP = d => d && d >= from && d <= to, out = [];
+  let lead = '';
+  if (board.kind !== 'Speed') {
+    const waves = W.filter(w => w.break === board.name && inP(w.wave_date));
+    const sess = {};
+    waves.forEach(w => { const k = w.session_key; const g = sess[k] || (sess[k] = { who: w.rider_name, d: w.wave_date, n: 0, sc: [] }); g.n++; g.sc.push(5 + (+w.metres || 0) / 10 + 5 * (+w.turns || 0)); });
+    const G = Object.values(sess); G.forEach(g => { g.pts = g.sc.sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0); });
+    out.push(['👑 King points (best 3 waves)', top5(G.map(g => ({ who: g.who, v: Math.round(g.pts), d: g.d, txt: Math.round(g.pts) + ' pts · best ' + Math.min(3, g.n) + ' of ' + g.n + ' wave' + (g.n === 1 ? '' : 's') })))]);
+    out.push(['🌊 Most waves in a session', top5(G.map(g => ({ who: g.who, v: g.n, d: g.d, txt: g.n + ' wave' + (g.n === 1 ? '' : 's') })))]);
+    out.push(['📏 Longest wave', top5(waves.map(w => ({ who: w.rider_name, v: +w.metres || 0, d: w.wave_date, txt: r(w.metres) + ' m (' + r(w.secs) + ' s)' })))]);
+    out.push(['🔄 Most turns on a wave', top5(waves.map(w => ({ who: w.rider_name, v: +w.turns || 0, d: w.wave_date, txt: (w.turns || 0) + ' turn' + (w.turns === 1 ? '' : 's') + ' (' + r(w.metres) + ' m)' })))]);
+    const k = G.sort((a, b) => b.pts - a.pts)[0]; if (k) lead = '👑 ' + k.who + ' · ' + Math.round(k.pts) + ' pts';
+  } else {
+    const ss = S.filter(x => x.spot === board.name && !x.private && inP(x.session_date)), kn = v => (+v).toFixed(1) + ' kn';
+    const B = (t, f, fmt) => out.push([t, top5(ss.map(x => ({ who: x.rider_name, v: +x[f] || 0, d: x.session_date, txt: fmt(x[f]) })))]);
+    B('⚡ Best 500 m', 'best_500m_kn', kn); B('🧭 Nautical mile', 'best_nm_kn', kn); B('⏱️ Best hour', 'best_hour_kn', kn);
+    B('🔁 Alpha 500', 'alpha_500_kn', kn); B('🌀 Clean-gybe streak', 'gybe_streak', v => v + ' clean gybes'); B('🏁 Longest run', 'longest_run_m', v => r(v) + ' m');
+    const k = ss.slice().sort((a, b) => (b.best_500m_kn || 0) - (a.best_500m_kn || 0))[0]; if (k && k.best_500m_kn) lead = '⚡ ' + k.rider_name + ' · 500 m ' + kn(k.best_500m_kn);
+  }
+  return { out, lead };
+}
+
+async function load(app) {
+  if (app.cache.kings) return app.cache.kings;
+  const [b, w, s] = await Promise.all([
+    app.sb.from('boards').select('*').order('sort'),
+    app.sb.from('waves').select('rider_name,break,wave_date,session_key,metres,secs,turns').gte('wave_date', '2023-01-01'),
+    app.sb.from('track_sessions').select('rider_name,spot,session_date,private,best_500m_kn,best_nm_kn,best_hour_kn,alpha_500_kn,gybe_streak,longest_run_m')
+  ]);
+  return (app.cache.kings = { boards: b.data || [], W: w.data || [], S: s.data || [] });
+}
+
+WW.viewKings = async function (app, el) {
+  const { boards, W, S } = await load(app);
+  let h = '<div class="kings-hero"><h2>Kings of the breaks</h2><p>King points: every wave scores 5 + 1 per 10 m + 5 per turn. A session counts its best 3 waves. Season runs September to April.</p></div>';
+  h += boards.map(b => {
+    const { lead } = compute(b, W, S, 'all');
+    return '<a class="k-item" href="#king-' + encodeURIComponent(b.name) + '"><div class="t">' + esc(b.title) + '</div><div class="d">' + esc(WW.spotName(b.name)) + (b.region ? ' · ' + esc(b.region) : '') + '</div><div class="lead">' + esc(lead || 'Open – no sessions yet') + '</div></a>';
+  }).join('');
+  el.innerHTML = h;
+};
+
+WW.viewKing = async function (app, el, name) {
+  const { boards, W, S } = await load(app);
+  const b = boards.find(x => x.name === name); if (!b) { el.innerHTML = '<p class="msg err">Board not found.</p>'; return; }
+  const p = app.pref('kingPeriod', 'season'), { out } = compute(b, W, S, p);
+  const medal = i => '<span class="m' + (i === 1 ? ' s' : i === 2 ? ' b' : i > 2 ? ' o' : '') + '">' + (i + 1) + '</span>';
+  let h = '<p><a href="#kings">‹ Kings</a></p><div class="kings-hero"><div class="small" style="letter-spacing:.1em;text-transform:uppercase;color:#9DB4C4">' + esc(WW.spotName(b.name)) + '</div><h2>' + esc(b.title) + '</h2></div>';
+  h += '<div class="chips" role="group" aria-label="Period">' + [['season', 'This season'], ['month', 'This month'], ['all', 'All-time']].map(([k, t]) => '<button class="chip' + (p === k ? ' on' : '') + '" data-pref="kingPeriod" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
+  h += '<p class="small muted" style="margin:-6px 0 12px">' + esc(period(p).label) + '</p>';
+  h += out.map(([t, rows]) => '<div class="board"><h3>' + t + '</h3>' + (rows.length ? rows.map((x, i) => '<div class="place">' + medal(i) + '<div class="w"><b>' + esc(x.who) + '</b><div class="small muted">' + esc(x.txt) + ' · ' + WW.dmyIso(x.d) + '</div></div></div>').join('') : '') +
+    Array.from({ length: Math.max(0, 5 - rows.length) }, (_, j) => '<div class="place">' + medal(rows.length + j) + '<div class="w muted">Open</div></div>').join('') + '</div>').join('');
+  el.innerHTML = h;
+};
+})();
