@@ -327,8 +327,9 @@ function reefRides(points, face) {
     if (!riding(s[i2])) { i2++; continue; }
     var j = i2;
     while (j + 1 < s.length && (s[j + 1].t - s[j].t) < 8000 && (riding(s[j + 1]) || (holding(s[j + 1]) && j + 2 < s.length && riding(s[j + 2])))) j++;
-    var dur = (s[j].t - s[i2].t) / 1000, m = 0, top = 0;
+    var dtFix = Math.min(3, i2 > 0 ? (s[i2].t - s[i2 - 1].t) / 1000 : 2), dur = (s[j].t - s[i2].t) / 1000 + dtFix, m = 0, top = 0;   // span + one fix interval
     for (var q = i2 + 1; q <= j; q++) m += hav(s[q - 1], s[q]) * 1000;
+    m += s[i2].kn * 1.852 / 3.6 * dtFix;                                                   // distance covered getting to the first fix
     for (var q2 = i2; q2 <= j; q2++) top = Math.max(top, s[q2].kn);
     var caught = false, k = i2 - 1; while (k >= 0 && s[i2].t - s[k].t <= 12000) { if (s[k].kn < 7) { caught = true; break; } k--; }
     var out = false, e = j + 1; while (e < s.length && s[e].t - s[j].t <= 12000) { if (s[e].kn < 7 || s[e].rel > 100) { out = true; break; } e++; }
@@ -346,7 +347,8 @@ function reefRides(points, face) {
 // SUP / surf (paddle-powered, 1 Jan 2027): a wave = caught from sitting / paddling (under `catchKn` within 10 s before), then riding at
 // `rideKn`+ towards the beach or along it (within 110° of shoreward – never heading back out), 4–60 s, 15–400 m, overall direction within
 // 100° of shoreward, ended by a stop / pull-out (under catchKn) or turning back out within 10 s. Paddling out (heading out to sea) never counts.
-var PADDLE = { Surf: { rideKn: 5.5, holdKn: 4.5, catchKn: 4 }, SUP: { rideKn: 6, holdKn: 5, catchKn: 4.5 } };
+// tuned on Kev's surf tracks 1 Jan 2027 (rides ≈ 5–9 s at 5.5–9 kn, fixes every ~2 s)
+var PADDLE = { Surf: { rideKn: 5, holdKn: 3.8, catchKn: 3.5, minS: 3, minM: 12 }, SUP: { rideKn: 5.5, holdKn: 4.3, catchKn: 4, minS: 3, minM: 15 } };
 function paddleRides(points, face, sport) {
   if (face == null || !points || points.length < 20) return null;
   var P = PADDLE[sport] || PADDLE.Surf, shore = (face + 180) % 360, s = [];
@@ -362,15 +364,16 @@ function paddleRides(points, face, sport) {
     if (!riding(s[i2])) { i2++; continue; }
     var j = i2;
     while (j + 1 < s.length && (s[j + 1].t - s[j].t) < 8000 && (riding(s[j + 1]) || holding(s[j + 1]))) j++;
-    var dur = (s[j].t - s[i2].t) / 1000, m = 0, top = 0;
+    var dtFix = Math.min(3, i2 > 0 ? (s[i2].t - s[i2 - 1].t) / 1000 : 2), dur = (s[j].t - s[i2].t) / 1000 + dtFix, m = 0, top = 0;   // span + one fix interval
     for (var q = i2 + 1; q <= j; q++) m += hav(s[q - 1], s[q]) * 1000;
+    m += s[i2].kn * 1.852 / 3.6 * dtFix;                                                   // distance covered getting to the first fix
     for (var q2 = i2; q2 <= j; q2++) top = Math.max(top, s[q2].kn);
     var caught = false, k = i2 - 1; while (k >= 0 && s[i2].t - s[k].t <= 10000) { if (s[k].kn < P.catchKn) { caught = true; break; } k--; }
     var out = false, e = j + 1; while (e < s.length && s[e].t - s[j].t <= 10000) { if (s[e].kn < P.catchKn || s[e].rel > 120) { out = true; break; } e++; }
     if (e >= s.length) out = true;
     var vx = 0, vy = 0; for (var q3 = i2 + 1; q3 <= j; q3++) { var dd = hav(s[q3 - 1], s[q3]), bb = bearing(s[q3 - 1], s[q3]) * Math.PI / 180; vx += dd * Math.cos(bb); vy += dd * Math.sin(bb); }
     var mean = (Math.atan2(vy, vx) * 180 / Math.PI + 360) % 360, mrel = Math.abs((((mean - shore) % 360) + 540) % 360 - 180);
-    if (caught && out && mrel <= 100 && dur >= 4 && dur <= 60 && m >= 15 && m <= 400) {
+    if (caught && out && mrel <= 100 && dur >= P.minS && dur <= 60 && m >= P.minM && m <= 400) {
       rides.push({ t: s[i2].t, lat: s[i2].lat, lon: s[i2].lon, lat2: s[j].lat, lon2: s[j].lon, s: Math.round(dur), m: Math.round(m), kn: Math.round(m / dur * 1.944 * 10) / 10,
         top: Math.round(Math.max(top, m / dur * 1.944) * 10) / 10, turns: rideTurns(rawRide(points, s[i2].t, s[j].t)), path: encodeTrack(s.slice(i2, j + 1), 30) });
     }
@@ -450,6 +453,7 @@ function crunch(trk, opts) {
   var wo = waveK != null ? opt(+waveK) : mso;
   var all = sport !== 'Windsurf' ? paddleRides(a.points, face, sport) : wo.outer ? reefRides(a.points, face) : waveRides(a.points, face, side, wo.beach), rides = [];
   trk.sportName = sport;
+  if (sport !== 'Windsurf') a.mins = a.elapsedMins;                                        // surfers sit a lot – show time on the water, not moving time
   if (all) all.rides.forEach(function (r) { r.zone = zoneOf(r); if (r.zone >= 0 ? !opt(r.zone).flat : !mso.flat) rides.push(r); });
   var parts = byTime.filter(function (k) { return z.secs[k] >= SPLIT_MIN * 60 || (opt(+k).pocket && rides.some(function (r) { return r.zone === +k; })); });
   var off = tzOffsetMin(a.start, (parts.length ? WW_SPOTS[+parts[0]][4] : spot.tz), a.first.lon);
