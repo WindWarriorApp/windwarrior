@@ -175,7 +175,9 @@ WW.rateCerv = function (spot, F, M, d) {
   const k = WW.cervKey(spot); if (!k || !F || !F.hourly) return null;
   const o = d * 24, c = CERV[k], H = F.hourly, MH = M && M.hourly;
   const L = (c.gust && H.wind_gusts_10m ? H.wind_gusts_10m : H.wind_speed_10m).slice(o, o + 24), D = H.wind_direction_10m.slice(o, o + 24);
-  const S = MH && MH.swell_wave_height ? MH.swell_wave_height.slice(o, o + 24) : [], SD = MH && MH.swell_wave_direction ? MH.swell_wave_direction.slice(o, o + 24) : [];
+  // Centre Break (outer reef) feels the whole sea: rate it on total wave height (swell + wind waves), not the swell-only figure (Kev 1 Jan 2027)
+  const sea = k === 'GH' && MH && MH.wave_height, SH = sea ? MH.wave_height : (MH && MH.swell_wave_height);
+  const S = SH ? SH.slice(o, o + 24) : [], SD = MH && MH.swell_wave_direction ? MH.swell_wave_direction.slice(o, o + 24) : [];
   const [sr, ss] = sun(F, d); let best = null;
   for (let h = 0; h + 2 < 24; h++) {
     let ok = true, sum = 0, g5 = true, rows = [];
@@ -187,7 +189,7 @@ WW.rateCerv = function (spot, F, M, d) {
     let st = Math.round(sum / 3 * 2) / 2; if (!g5) st = Math.min(st, 4.5);
     const mx = Math.max(L[h], L[h + 1], L[h + 2]), sw = S[h + 1];
     if (!best || st > best.stars || (st === best.stars && mx > best.kn))
-      best = { tp: k === 'TP', stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx), swell: sw, swellDir: dir(SD[h + 1]), adj: rows[1].adj,
+      best = { tp: k === 'TP', sea: !!sea, stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx), swell: sw, swellDir: dir(SD[h + 1]), adj: rows[1].adj,
         waves: k === 'HO' && rows.every(x => !x.why.includes('flat') && !x.why.includes('no swell')),
         flat: rows.every(x => x.flat), note: (w => w.includes('flat') ? w.filter(x => x !== 'no swell') : w)([...new Set(rows.flatMap(x => x.why))]).join(', '), local: c.gust ? 'gust' : 'mean' };
   }
@@ -199,7 +201,7 @@ WW.waterState = (raw, sd) => { if (raw == null) return ''; const a = raw * .2;
 const isTP = spot => spot && (spot.name || spot) === 'Thirsty Point';
 // "13–16h S 23 kn gust · 1.8 m SW · flat" – the window the rating used
 WW.rtLine = rt => (!rt || rt.from == null) ? 'No sailable window' : String(rt.from).padStart(2, '0') + '–' + String(rt.to).padStart(2, '0') + 'h ' + rt.dir + ' ' + rt.kn + ' kn' + (rt.local === 'gust' ? ' (local)' : '') +
-  (rt.swell != null ? ' · ' + (rt.tp ? WW.waterState(rt.swell, rt.swellDir) : rt.swell.toFixed(1) + ' m ' + rt.swellDir + ' swell') : '') + (rt.note ? ' · ' + rt.note : '');
+  (rt.swell != null ? ' · ' + (rt.tp ? WW.waterState(rt.swell, rt.swellDir) : rt.swell.toFixed(1) + ' m ' + rt.swellDir + (rt.sea ? ' sea' : ' swell')) : '') + (rt.note ? ' · ' + rt.note : '');
 // Down Winder (Hang Over → Cervantes / Thirsty): 3 flat hours at HO with local wind ≥ 22 kn SSE–W → 4★ (25+ → 5★);
 // or Centre Break (Green Head) daylight mean > 25 kn with a Hang Over window ≥ 18 kn → 3–4★.
 WW.downWinder = function (spots, fc, d) {
