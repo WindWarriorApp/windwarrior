@@ -135,7 +135,7 @@ WW.viewProfileEdit = async function (app, el, regionChips, signOut) {
     '<label for="pMin">Lowest wind you’ll go out in (kn)</label><input id="pMin" type="number" min="5" max="40" step="1" value="' + (P.min_wind_kn || '') + '"></div>' +
     '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="pCrew"' + (P.crew_alerts === false ? '' : ' checked') + ' style="width:auto;min-height:0"> Email me the crew alert when any spot is forecast 5👌🏼</label>' +
     '<div id="pMsg"></div><button class="btn" id="pSave">Save profile</button> <a class="btn alt" href="#member-' + me.id + '">See my profile card</a></div>' +
-    '<div class="card" id="alBox"></div>' +
+    '<div class="card" id="pushBox"></div><div class="card" id="alBox"></div>' +
     '<div class="card"><label>Home coast</label>' + regionChips() + '<p class="small muted">Your coast is remembered on this device.</p><button class="btn alt" id="so2">Sign out</button></div>';
   el.querySelectorAll('#pHome .chip, #pSports .chip').forEach(b => b.onclick = () => b.classList.toggle('on'));
   const qBox = el.querySelector('#pQuiver');
@@ -144,6 +144,7 @@ WW.viewProfileEdit = async function (app, el, regionChips, signOut) {
   el.querySelector('#qAdd').onclick = () => { qBox.insertAdjacentHTML('beforeend', qRow({ kind: 'sail' }, qBox.children.length)); bindQ(); };
   el.querySelector('#so2').onclick = signOut;
   if (WW.viewAlerts) WW.viewAlerts(app, el.querySelector('#alBox'), me);
+  if (WW.viewPushCard) WW.viewPushCard(app, el.querySelector('#pushBox'));
   el.querySelector('#avFile').onchange = async e => {
     const f = e.target.files[0], msg = el.querySelector('#avMsg'); if (!f) return;
     msg.innerHTML = '<p class="msg">Uploading…</p>';
