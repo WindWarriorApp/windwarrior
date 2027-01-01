@@ -179,14 +179,18 @@ WW.rateCerv = function (spot, F, M, d) {
     let st = Math.round(sum / 3 * 2) / 2; if (!g5) st = Math.min(st, 4.5);
     const mx = Math.max(L[h], L[h + 1], L[h + 2]), sw = S[h + 1];
     if (!best || st > best.stars || (st === best.stars && mx > best.kn))
-      best = { stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx), swell: sw, swellDir: dir(SD[h + 1]), adj: rows[1].adj,
+      best = { tp: k === 'TP', stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx), swell: sw, swellDir: dir(SD[h + 1]), adj: rows[1].adj,
         flat: rows.every(x => x.flat), note: (w => w.includes('flat') ? w.filter(x => x !== 'no swell') : w)([...new Set(rows.flatMap(x => x.why))]).join(', '), local: c.gust ? 'gust' : 'mean' };
   }
   return best || { stars: 0, from: null, to: null, dir: '', kn: 0 };
 };
+// Thirsty Point is in the bay: no waves get in. Glide showed chop / sweep from the outside swell (inside ≈ outside × 0.2), same bands as the rating.
+WW.waterState = (raw, sd) => { if (raw == null) return ''; const a = raw * .2;
+  return (a <= .4 ? 'Flat water' : a <= .6 ? 'Some chop' : 'Sweep / current likely') + ' (' + raw.toFixed(1) + ' m ' + (sd != null && typeof sd === 'number' ? dir(sd) : (sd || '')) + ' outside)'; };
+const isTP = spot => spot && (spot.name || spot) === 'Thirsty Point';
 // "13–16h S 23 kn gust · 1.8 m SW · flat" – the window the rating used
 WW.rtLine = rt => (!rt || rt.from == null) ? 'No sailable window' : String(rt.from).padStart(2, '0') + '–' + String(rt.to).padStart(2, '0') + 'h ' + rt.dir + ' ' + rt.kn + ' kn' + (rt.local === 'gust' ? ' (local)' : '') +
-  (rt.swell != null ? ' · ' + rt.swell.toFixed(1) + ' m ' + rt.swellDir + ' swell' : '') + (rt.note ? ' · ' + rt.note : '');
+  (rt.swell != null ? ' · ' + (rt.tp ? WW.waterState(rt.swell, rt.swellDir) : rt.swell.toFixed(1) + ' m ' + rt.swellDir + ' swell') : '') + (rt.note ? ' · ' + rt.note : '');
 // Down Winder (Hang Over → Cervantes / Thirsty): 3 flat hours at HO with local wind ≥ 22 kn SSE–W → 4★ (25+ → 5★);
 // or Centre Break (Green Head) daylight mean > 25 kn with a Hang Over window ≥ 18 kn → 3–4★.
 WW.downWinder = function (spots, fc, d) {
@@ -236,13 +240,13 @@ WW.rate = function (spot, F, d, M) {
     let st = Math.round((sum / 3) / 6 * 5 * 2) / 2;
     if (cap) st = Math.min(st, 1); if (minWs === 1) st = Math.min(st, 2); if (minWs === 2) st = Math.min(st, 3); if (zero) st = 0;  // light wind caps the rating
     const mx = Math.max(W[h], W[h + 1], W[h + 2]);
-    if (!best || st > best.stars || (st === best.stars && mx > best.kn)) best = { stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx) };
+    if (!best || st > best.stars || (st === best.stars && mx > best.kn)) best = { tp: k === 'TP', stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx) };
   }
   return best || { stars: 0, from: null, to: null, dir: '', kn: 0 };
 };
 
 // ---------- guides ----------
-WW.peak = function (F, M, d) {
+WW.peak = function (F, M, d, spot) {
   if (!F || !F.hourly) return '–';
   const o = d * 24, [sr, ss] = sun(F, d); let bi = -1, bw = -1;
   for (let h = Math.ceil(sr); h < ss && h < 24; h++) { const w = F.hourly.wind_speed_10m[o + h]; if (w != null && w > bw) { bw = w; bi = h; } }
@@ -251,7 +255,7 @@ WW.peak = function (F, M, d) {
   let s = r(bw) + (g ? '–' + r(g) : '') + ' kn ' + dir(F.hourly.wind_direction_10m[o + bi]);
   if (M && M.hourly && M.hourly.swell_wave_height) {
     const sh = M.hourly.swell_wave_height[o + bi], sd = M.hourly.swell_wave_direction[o + bi], sp = M.hourly.swell_wave_period[o + bi];
-    if (sh != null) s += ' · ' + sh.toFixed(1) + ' m ' + dir(sd) + ' swell' + (sp ? ' ' + Math.round(sp) + ' s' : '');
+    if (sh != null) s += ' · ' + (isTP(spot) ? WW.waterState(sh, sd) : sh.toFixed(1) + ' m ' + dir(sd) + ' swell' + (sp ? ' ' + Math.round(sp) + ' s' : ''));
   }
   return s;
 };

@@ -22,7 +22,7 @@ WW.viewDay = async function (app, el, name) {
     const col = ds === 0 ? '#9AA1AB' : band(w);
     h += '<tr' + (rt.from != null && i >= rt.from && i < rt.to ? ' class="best"' : '') + '><td>' + String(i).padStart(2, '0') + ':00</td><td><b style="color:' + col + '">' + r(w) + '</b>' + (g ? '–' + r(g) : '') + ' kn</td><td>' + dir(d) + (ds === 0 ? ' <span class="small muted">no go</span>' : '') + '</td>';
     if (M) { const sh = M.hourly.swell_wave_height && M.hourly.swell_wave_height[i], sd = M.hourly.swell_wave_direction && M.hourly.swell_wave_direction[i], sp = M.hourly.swell_wave_period && M.hourly.swell_wave_period[i], tl = M.hourly.sea_level_height_msl && M.hourly.sea_level_height_msl[i];
-      h += '<td>' + (sh != null ? sh.toFixed(1) + ' m ' + dir(sd) + (sp ? ' ' + Math.round(sp) + 's' : '') : '–') + '</td><td>' + (tl != null ? (tl + off).toFixed(2) + ' m' : '–') + '</td>'; }
+      h += '<td>' + (sh != null ? (s.name === 'Thirsty Point' ? WW.waterState(sh, sd).replace(/ \(.*/, '') : sh.toFixed(1) + ' m ' + dir(sd) + (sp ? ' ' + Math.round(sp) + 's' : '')) : '–') + '</td><td>' + (tl != null ? (tl + off).toFixed(2) + ' m' : '–') + '</td>'; }
     h += '<td>' + (F.hourly.temperature_2m ? r(F.hourly.temperature_2m[i]) + '°' : '–') + '</td></tr>';
   }
   h += '</tbody></table></div><p class="small muted" style="margin:6px 0 0">Highlighted rows = the Predictor’s best window. Model data (Open-Meteo).</p></div>';
@@ -75,7 +75,7 @@ WW.viewLog = function (app, el, name) {
         session_end: v('lEnd') || null, wind_obs: v('lWind') || null, wave_obs: v('lWave') || null, comments: v('lCom') || null,
         sport: v('lSport') || 'Windsurf', sail_size: v('lSail') || null, board_size: v('lBoard') || null, board_type: v('lType') || null, rating: v('lRate') ? Number(v('lRate')) : null,
         top_speed_kn: v('lTop') ? Number(v('lTop')) : null, distance_km: v('lDist') ? Number(v('lDist')) : null, track_file: trackPath, photos, source: 'App',
-        snapshot: F ? { n: s.name, r: WW.hands(rt && rt.stars), s: WW.peak(F, M, 0) } : null
+        snapshot: F ? { n: s.name, r: WW.hands(rt && rt.stars), s: WW.peak(F, M, 0, s) } : null
       };
       app.setPref('lastSport', row.sport); app.setPref('lastSail', row.sail_size || ''); app.setPref('lastBoard', row.board_size || ''); app.setPref('lastType', row.board_type || '');
       const { data, error } = await app.sb.from('session_logs').insert(row).select('id').single();

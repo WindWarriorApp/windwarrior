@@ -48,7 +48,7 @@ function spotCard(s, d) {
     h += '<div class="section-title"><h3>' + esc(nm) + ' · Live wind (est.)</h3></div><div class="small muted">' + esc(L.station) + ' × ' + L.factor.toFixed(2) + (L.factor !== 1 ? ' (provisional)' : '') + ' · solid est., dashed forecast</div>' + WW.liveChart(s, f, L);
     h += '<div class="tiles"><div class="tile">' + esc(L.station) + ' · ' + WW.ampm(L.h) + '<b>' + WW.r(L.raw.kn) + ' kn ' + WW.dir(L.deg) + (L.raw.gust != null ? ' · ' + WW.r(L.raw.gust) + ' gust' : '') + '</b></div><div class="tile">Spot factor<b>× ' + L.factor.toFixed(2) + '</b></div><div class="tile">vs forecast<b>' + (fcNow != null ? (L.kn - fcNow >= 0 ? '+' : '−') + Math.abs(Math.round(L.kn - fcNow)) + ' kn (fc ' + Math.round(fcNow) + ')' : '–') + '</b></div></div>';
   }
-  h += '<div style="margin-top:8px">' + [['Peak Conditions', WW.peak(f, m, d)], ['Break Guide', rt.from != null ? nm + ' ' + String(rt.from).padStart(2, '0') + '–' + String(rt.to).padStart(2, '0') + 'h' : 'No window'], ['Tide Guide', WW.tideGuide(s, f, m, d)], ['Weather Guide', WW.weather(f, d)]]
+  h += '<div style="margin-top:8px">' + [['Peak Conditions', WW.peak(f, m, d, s)], ['Break Guide', rt.from != null ? nm + ' ' + String(rt.from).padStart(2, '0') + '–' + String(rt.to).padStart(2, '0') + 'h' : 'No window'], ['Tide Guide', WW.tideGuide(s, f, m, d)], ['Weather Guide', WW.weather(f, d)]]
     .map(([a, b]) => '<div class="row"><span>' + a + '</span><span>' + esc(b) + '</span></div>').join('') + '</div>';
   h += '<div class="section-title"><h3>' + esc(nm) + '</h3><span class="good">Rating ' + rt.stars + ' / 5</span></div><div class="small muted">' + esc(WW.dayLabel(WW.days(f)[d] || '')) + ' · best ' + WW.rtLine(rt) + '</div>' + WW.legend + WW.dayChart(s, f, m, d, rt);
   if (d === 0) h += '<p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="#day-' + encodeURIComponent(s.name) + '">View detailed forecast</a><a class="btn alt" href="#log-' + encodeURIComponent(s.name) + '">Log a session here</a></p></article>';
@@ -75,7 +75,7 @@ function viewWeek() {
     rated.sort((a, b) => b.rt.stars - a.rt.stars || (b.rt.kn || 0) - (a.rt.kn || 0));
     h += '<h3 class="day-head">' + esc(WW.dayLabel(day)) + (d === 0 ? ' · TODAY' : '') + '</h3><div class="list">' + rated.map(({ s, rt, dw }, i) => dw ?
       '<a class="item" href="#spot-' + encodeURIComponent('Hang Over') + '"><div class="main"><div class="t">' + (i === 0 ? '🏆 ' : '') + 'Down Winder (Hang Over → Thirsty)</div><div class="d">' + esc(dw.why + ' · ' + dw.dir) + '</div></div><div class="rating" style="font-size:15px;text-align:right">' + WW.hands(dw.stars) + '<div class="small muted">' + dw.from + '–' + dw.to + 'h</div></div></a>' :
-      '<a class="item" href="#spot-' + encodeURIComponent(s.name) + '"><div class="main"><div class="t">' + (i === 0 && rt.stars > 0 ? '🏆 ' : '') + esc(WW.spotFull(s.name)) + '</div><div class="d">' + esc(WW.peak(F(s.name), Mr(s.name), d)) + '</div></div><div class="rating" style="font-size:15px;text-align:right">' + WW.hands(rt.stars) + '<div class="small muted">' + (rt.from != null ? rt.from + '–' + rt.to + 'h' : '') + '</div></div></a>').join('') + '</div>';
+      '<a class="item" href="#spot-' + encodeURIComponent(s.name) + '"><div class="main"><div class="t">' + (i === 0 && rt.stars > 0 ? '🏆 ' : '') + esc(WW.spotFull(s.name)) + '</div><div class="d">' + esc(WW.peak(F(s.name), Mr(s.name), d, s)) + '</div></div><div class="rating" style="font-size:15px;text-align:right">' + WW.hands(rt.stars) + '<div class="small muted">' + (rt.from != null ? rt.from + '–' + rt.to + 'h' : '') + '</div></div></a>').join('') + '</div>';
   });
   view.innerHTML = h;
 }
@@ -90,7 +90,7 @@ async function viewSpot(name) {
   if (f) WW.days(f).forEach((day, d) => {
     const rt = WW.rate(s, f, d, m) || {};
     h += '<div class="card"><div class="section-title"><h3>' + esc(WW.dayLabel(day)) + '</h3><span class="good">' + WW.hands(rt.stars) + ' ' + rt.stars + ' / 5</span></div>' + WW.dayChart(s, f, m, d, rt) +
-      [['Peak', WW.peak(f, m, d)], ['Best window', WW.rtLine(rt)], ['Tide', WW.tideGuide(s, f, m, d)], ['Weather', WW.weather(f, d)]]
+      [['Peak', WW.peak(f, m, d, s)], ['Best window', WW.rtLine(rt)], ['Tide', WW.tideGuide(s, f, m, d)], ['Weather', WW.weather(f, d)]]
         .map(([a, b]) => '<div class="row"><span>' + a + '</span><span>' + esc(b) + '</span></div>').join('') + '</div>';
   });
   view.innerHTML = h;
@@ -102,7 +102,7 @@ function viewHome() {
     '<div class="brand"><img src="assets/logo-sm.png" alt="WindWarrior logo"><div><div class="app-name">WindWarrior</div><div class="app-sub">Forecast Tracker</div></div></div>' +
     '<div class="blurb"><b style="color:#fff">G’day ' + esc((app.member && app.member.name) || '') + ',</b> Welcome to the new look WindWarrior App, a purpose built members only Forecasts and Conditions Predictor that now features live wind, your GPS sessions and Leaderboard for every break.</div></div>';
   h += regionChips();
-  if (best) h += '<a class="item" href="#today"><div class="main"><div class="t">Best today: ' + esc(WW.spotFull(best.s.name)) + '</div><div class="d">' + esc(WW.peak(F(best.s.name), Mr(best.s.name), 0)) + '</div></div><div class="rating">' + WW.hands(best.rt.stars) + '</div></a>';
+  if (best) h += '<a class="item" href="#today"><div class="main"><div class="t">Best today: ' + esc(WW.spotFull(best.s.name)) + '</div><div class="d">' + esc(WW.peak(F(best.s.name), Mr(best.s.name), 0, best.s)) + '</div></div><div class="rating">' + WW.hands(best.rt.stars) + '</div></a>';
   h += '<div class="list" style="margin-top:8px">' + [['#today', "Today's forecasts", 'Live wind, Predictor rating and guides for every spot'], ['#week', '7 day outlook', 'The best spot each day'], ['#sessions', 'Sessions', 'Your sessions and the crew’s, with GPS wave maps'], ['#kings', 'Kings', 'Leaderboards for every break']]
     .map(([u, t, d]) => '<a class="item" href="' + u + '"><div class="main"><div class="t">' + t + '</div><div class="d">' + d + '</div></div><span aria-hidden="true">›</span></a>').join('') + '</div>';
   view.innerHTML = h;
