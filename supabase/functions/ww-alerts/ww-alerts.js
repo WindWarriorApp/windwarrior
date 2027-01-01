@@ -480,9 +480,14 @@ async function send(to, subject, html, text) {
 }
 
 Deno.serve(async req => {
+  if (req.method !== 'POST') return new Response('ok');
+  try { return await run(req); } catch (e) { console.error(e); return new Response(JSON.stringify({ ok: false, error: String(e.message || e) }), { status: 500 }); }
+});
+async function run(req) {
   const sb = createClient(Deno.env.get('SUPABASE_URL'), serviceKey(), { auth: { persistSession: false } });
   const body = await req.json().catch(() => ({}));
-  const { data: cfg } = await sb.from('alert_config').select('*').eq('id', 1).single();
+  const { data: cfg, error: cfgErr } = await sb.from('alert_config').select('*').eq('id', 1).single();
+  if (!cfg) throw new Error('alert_config not readable: ' + (cfgErr && cfgErr.message));
   const now = new Date(), force = !!(body.force && cfg.only_to);            // a forced run is only allowed while sending to the test address
   const [{ data: spots }, { data: fc }, { data: alerts }, { data: members }, { data: priv }, { data: sent }] = await Promise.all([
     sb.from('spots').select('*').eq('active', true).order('sort'),
@@ -566,4 +571,4 @@ Deno.serve(async req => {
   }
   await sb.from('alert_config').update({ last_run: out }).eq('id', 1);
   return new Response(JSON.stringify({ ok: true, due: out.due.length }), { headers: { 'Content-Type': 'application/json' } });
-});
+}
