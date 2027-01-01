@@ -1,10 +1,9 @@
-// @ts-nocheck
 // ww-alerts – WindWarrior condition alerts (Supabase Edge Function). Built by build.sh into index.ts with the app's
 // own util.js + forecast.js + alerts-core.js inlined (so ratings and matching are exactly what the app shows).
 // Called hourly by pg_cron (job ww-alerts, :25). Sends only when it is alert_config.send_hour (18) in a spot's time zone.
 // Safe to call by anyone: nothing is sent twice (alert_sent), no data is returned.
 // Secrets: RESEND_API_KEY (Kev enters it in Edge Functions › Secrets). SUPABASE_URL / service key are provided by Supabase.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
 
 const WW = (() => { const window = {};
 // Small helpers shared by every screen
