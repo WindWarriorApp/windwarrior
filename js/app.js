@@ -127,24 +127,24 @@ function viewAbout() {
 // ---------- sign-in ----------
 function viewSignIn(msg) {
   tabs.hidden = true; titleEl.textContent = 'WindWarrior';
-  view.innerHTML = '<div class="signin"><img src="assets/logo-sm.png" alt="WindWarrior logo"><h2 style="margin:10px 0 4px">Members sign in</h2><p class="muted">Enter the email you use for WindWarrior. We’ll email you a sign-in link.</p>' +
+  view.innerHTML = '<div class="signin"><img src="assets/logo-sm.png" alt="WindWarrior logo"><h2 style="margin:10px 0 4px">Members sign in</h2><p class="muted">Enter the email you use for WindWarrior. We’ll email you a sign-in link and a 6-digit code.</p>' +
     (msg ? '<p class="msg' + (msg.err ? ' err' : ' ok') + '">' + esc(msg.text) + '</p>' : '') +
-    '<form class="form" id="f1"><label for="em">Email</label><input id="em" type="email" autocomplete="email" required><button class="btn" type="submit">Email me a sign-in link</button></form>' +
-    '<form class="form" id="f2" hidden style="margin-top:16px"><p class="msg ok">Check your email and tap the sign-in link. It opens WindWarrior signed in. (Check junk mail if it hasn’t arrived in a couple of minutes.)</p><label for="code">Or, if the email shows a code, enter it here</label><input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}"><button class="btn" type="submit">Sign in</button><button class="btn alt" type="button" id="back">Use a different email</button></form></div>';
+    '<form class="form" id="f1"><label for="em">Email</label><input id="em" type="email" autocomplete="email" required><button class="btn" type="submit">Email me a sign-in code</button></form>' +
+    '<form class="form" id="f2" hidden style="margin-top:16px"><p class="msg ok">Email sent from WindWarrior (windwarrior@kuzuri.com.au). Type the 6-digit code below – or tap the link in the email. On iPhone, if you added WindWarrior to your Home Screen, use the code. (Check junk mail if it hasn’t arrived in a couple of minutes.)</p><div id="codeMsg"></div><label for="code">6-digit code</label><input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}"><button class="btn" type="submit">Sign in</button><button class="btn alt" type="button" id="back">Use a different email</button></form></div>';
   const f1 = document.getElementById('f1'), f2 = document.getElementById('f2');
   let email = '';
   f1.onsubmit = async e => {
     e.preventDefault(); email = document.getElementById('em').value.trim().toLowerCase();
     const b = f1.querySelector('button'); b.disabled = true; b.textContent = 'Sending…';
     const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
-    b.disabled = false; b.textContent = 'Email me a sign-in link';
+    b.disabled = false; b.textContent = 'Email me a sign-in code';
     if (error) { viewSignIn({ err: 1, text: error.message }); return; }
     f1.hidden = true; f2.hidden = false; document.getElementById('code').focus();
   };
   f2.onsubmit = async e => {
     e.preventDefault(); const token = document.getElementById('code').value.trim();
     const { error } = await sb.auth.verifyOtp({ email, token, type: 'email' });
-    if (error) { viewSignIn({ err: 1, text: 'That code didn’t work: ' + error.message }); }
+    if (error) document.getElementById('codeMsg').innerHTML = '<p class="msg err">That code didn’t work (' + esc(error.message) + '). Check it, or ask for a new email.</p>';
   };
   document.getElementById('back').onclick = () => viewSignIn();
 }
