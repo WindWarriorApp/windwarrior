@@ -70,7 +70,7 @@ function cervWind(k, w) {
   const n = Math.round(w), c = CERV[k];
   if (n < c.min) return 0;
   if (k === 'TP' && n <= 17) return 1;
-  if (n <= 17) return 1; if (n <= 19) return 2; if (n <= 21) return 3; if (k === 'GH') return n <= 25 ? 4 : 1;
+  if (n <= 17) return 1; if (n <= 19) return 2; if (n <= 21) return 3; if (k === 'GH') return n <= 25 ? 4 : n <= 30 ? 3 : 1;             // GH 26–30 kn: still sailable, capped below (Kev 1 Jan 2027)
   if (n <= 26) return 4;
   if (k === 'WE') return n <= 28 ? 3 : 2;
   return n <= 30 ? 3 : 2;
@@ -110,7 +110,9 @@ function cervHour(k, w, d, raw, sd) {
   if (ds === 0) { cap = Math.min(cap, 1); why.push('no-go direction'); }
   if (k !== 'TP' && sc === 0) { cap = Math.min(cap, 1); why.push(k === 'HO' && hoFlat(raw, sd) ? 'flat' : 'no swell'); }
   if (ws === 1) cap = Math.min(cap, k === 'TP' ? 1.5 : 2);
-  if (k === 'GH' && Math.round(w) > 25) { cap = Math.min(cap, 1); why.push('bumpy > 25 kn'); }
+  // Centre Break wind chop (Kev 1 Jan 2027): 26–30 kn mean = max 2.5, over 30 kn = 1
+  if (k === 'GH' && Math.round(w) > 30) { cap = Math.min(cap, 1); why.push('too choppy > 30 kn'); }
+  else if (k === 'GH' && Math.round(w) > 25) { cap = Math.min(cap, 2.5); why.push('choppy 26–30 kn'); }
   if (k === 'GH' && raw != null && raw < 2) cap = Math.min(cap, 3.5);
   if (k === 'HO' && a != null && a < 2) cap = Math.min(cap, 3.5);
   return { st: Math.min(st, cap), g5: gate5(k, dir(d), w, a, dir(sd)), flat: k === 'HO' && hoFlat(raw, sd), adj: a, why };
