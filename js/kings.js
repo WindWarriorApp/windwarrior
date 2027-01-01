@@ -18,7 +18,7 @@ function top5(rows) {
 
 function compute(board, W, S, p) {
   const { from, to } = period(p), inP = d => d && d >= from && d <= to, out = [];
-  let lead = '';
+  let lead = '', leader = '';
   if (board.kind !== 'Speed') {
     const waves = W.filter(w => w.break === board.name && inP(w.wave_date));
     const sess = {};
@@ -28,15 +28,15 @@ function compute(board, W, S, p) {
     out.push(['🌊 Most waves in a session', top5(G.map(g => ({ who: g.who, v: g.n, d: g.d, txt: g.n + ' wave' + (g.n === 1 ? '' : 's') })))]);
     out.push(['📏 Longest wave', top5(waves.map(w => ({ who: w.rider_name, v: +w.metres || 0, d: w.wave_date, txt: r(w.metres) + ' m (' + r(w.secs) + ' s)' })))]);
     out.push(['🔄 Most turns on a wave', top5(waves.map(w => ({ who: w.rider_name, v: +w.turns || 0, d: w.wave_date, txt: (w.turns || 0) + ' turn' + (w.turns === 1 ? '' : 's') + ' (' + r(w.metres) + ' m)' })))]);
-    const k = G.sort((a, b) => b.pts - a.pts)[0]; if (k) lead = '👑 ' + k.who + ' · ' + Math.round(k.pts) + ' pts';
+    const k = G.sort((a, b) => b.pts - a.pts)[0]; if (k) { lead = '👑 ' + k.who + ' · ' + Math.round(k.pts) + ' pts'; leader = k.who; }
   } else {
     const ss = S.filter(x => x.spot === board.name && !x.private && inP(x.session_date)), kn = v => (+v).toFixed(1) + ' kn';
     const B = (t, f, fmt) => out.push([t, top5(ss.map(x => ({ who: x.rider_name, v: +x[f] || 0, d: x.session_date, txt: fmt(x[f]) })))]);
     B('⚡ Best 500 m', 'best_500m_kn', kn); B('🧭 Nautical mile', 'best_nm_kn', kn); B('⏱️ Best hour', 'best_hour_kn', kn);
     B('🔁 Alpha 500', 'alpha_500_kn', kn); B('🌀 Clean-gybe streak', 'gybe_streak', v => v + ' clean gybes'); B('🏁 Longest run', 'longest_run_m', v => r(v) + ' m');
-    const k = ss.slice().sort((a, b) => (b.best_500m_kn || 0) - (a.best_500m_kn || 0))[0]; if (k && k.best_500m_kn) lead = '⚡ ' + k.rider_name + ' · 500 m ' + kn(k.best_500m_kn);
+    const k = ss.slice().sort((a, b) => (b.best_500m_kn || 0) - (a.best_500m_kn || 0))[0]; if (k && k.best_500m_kn) { lead = '⚡ ' + k.rider_name + ' · 500 m ' + kn(k.best_500m_kn); leader = k.rider_name; }
   }
-  return { out, lead };
+  return { out, lead, leader };
 }
 
 async function load(app) {
@@ -55,18 +55,38 @@ const titleOf = (b, sp) => (b.titles && b.titles[sp]) || b.title;
 const sportsOf = b => (b.sports && b.sports.length ? b.sports : ['Windsurf']);
 const sportChips = (sp, list) => '<div class="chips" role="group" aria-label="Sport">' + (list || ['Windsurf', 'SUP', 'Surf']).map(k => '<button class="chip' + (sp === k ? ' on' : '') + '" data-pref="kingSport" data-val="' + k + '">' + SPORT_LABEL[k] + '</button>').join('') + '</div>';
 const bySport = (rows, sp) => rows.filter(x => (x.sport || 'Windsurf') === sp);
+// Season crowns for profile cards: {riderLower: ['Title (Sport)', ...]} – the King points leader of each board
+WW.kingsCrowns = async function (app) {
+  const all = await load(app), res = {};
+  ['Windsurf', 'SUP', 'Surf'].forEach(sp => {
+    const W = bySport(all.W, sp), S = bySport(all.S, sp);
+    all.boards.filter(b => sportsOf(b).includes(sp) && b.kind !== 'Speed').forEach(b => {
+      const top = compute(b, W, S, 'season').out[0][1][0]; if (!top) return;
+      const k = (top.who || '').trim().toLowerCase(); (res[k] = res[k] || []).push(titleOf(b, sp) + (sp !== 'Windsurf' ? ' (' + SPORT_LABEL[sp] + ')' : ''));
+    });
+  });
+  return res;
+};
+const who = (app, name, size, gold) => {
+  const m = WW.memberByName ? WW.memberByName(app, name) : null;
+  const av = WW.avatarHTML ? WW.avatarHTML(m || { name }, size, gold) : '';
+  return { av, href: m ? '#member-' + m.id : null };
+};
 WW.viewKings = async function (app, el) {
+  if (WW.loadMembers) await WW.loadMembers(app);
   const all = await load(app), sp = app.pref('kingSport', 'Windsurf'), W = bySport(all.W, sp), S = bySport(all.S, sp);
   const boards = all.boards.filter(b => sportsOf(b).includes(sp) && (sp === 'Windsurf' || b.kind !== 'Speed'));
   let h = '<div class="kings-hero"><h2>Kings of the breaks</h2><p>King points: every wave scores 5 + 1 per 10 m + 5 per turn. A session counts its best 3 waves. Season runs September to April.</p></div>' + sportChips(sp);
   h += boards.map(b => {
-    const { lead } = compute(b, W, S, 'all');
-    return '<a class="k-item" href="#king-' + encodeURIComponent(b.name) + '"><div class="t">' + esc(titleOf(b, sp)) + '</div><div class="d">' + esc(WW.spotName(b.name)) + ' · ' + esc(WW.spotArea(b.name, b.region)) + '</div><div class="lead">' + esc(lead || 'Open – no sessions yet') + '</div></a>';
+    const { lead, leader } = compute(b, W, S, 'all');
+    const av = leader ? who(app, leader, 36, true).av : '';
+    return '<a class="k-item" href="#king-' + encodeURIComponent(b.name) + '" style="display:flex;align-items:center;gap:12px"><div style="flex:1;min-width:0"><div class="t">' + esc(titleOf(b, sp)) + '</div><div class="d">' + esc(WW.spotName(b.name)) + ' · ' + esc(WW.spotArea(b.name, b.region)) + '</div><div class="lead">' + esc(lead || 'Open – no sessions yet') + '</div></div>' + av + '</a>';
   }).join('');
   el.innerHTML = h;
 };
 
 WW.viewKing = async function (app, el, name) {
+  if (WW.loadMembers) await WW.loadMembers(app);
   const all = await load(app), boards = all.boards, b0 = boards.find(x => x.name === name), ok = b0 ? sportsOf(b0) : ['Windsurf'];
   const sp = ok.includes(app.pref('kingSport', 'Windsurf')) ? app.pref('kingSport', 'Windsurf') : ok[0], W = bySport(all.W, sp), S = bySport(all.S, sp);
   const b = boards.find(x => x.name === name); if (!b) { el.innerHTML = '<p class="msg err">Board not found.</p>'; return; }
@@ -75,7 +95,8 @@ WW.viewKing = async function (app, el, name) {
   let h = '<p><a href="#kings">‹ Kings</a></p><div class="kings-hero"><div class="small" style="letter-spacing:.1em;text-transform:uppercase;color:#9DB4C4">' + esc(WW.spotFull(b.name)) + '</div><h2>' + esc(titleOf(b, sp)) + (sp !== 'Windsurf' ? ' · ' + SPORT_LABEL[sp] : '') + '</h2></div>' + (ok.length > 1 ? sportChips(sp, ok) : '');
   h += '<div class="chips" role="group" aria-label="Period">' + [['season', 'This season'], ['month', 'This month'], ['all', 'All-time']].map(([k, t]) => '<button class="chip' + (p === k ? ' on' : '') + '" data-pref="kingPeriod" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
   h += '<p class="small muted" style="margin:-6px 0 12px">' + esc(period(p).label) + '</p>';
-  h += out.map(([t, rows]) => '<div class="board"><h3>' + t + '</h3>' + (rows.length ? rows.map((x, i) => '<div class="place">' + medal(i) + '<div class="w"><b>' + esc(x.who) + '</b><div class="small muted">' + esc(x.txt) + ' · ' + WW.dmyIso(x.d) + '</div></div></div>').join('') : '') +
+  h += out.map(([t, rows]) => '<div class="board"><h3>' + t + '</h3>' + (rows.length ? rows.map((x, i) => { const u = who(app, x.who, 34, i === 0), tag = u.href ? 'a' : 'div';
+      return '<' + tag + ' class="place"' + (u.href ? ' href="' + u.href + '" style="color:inherit;text-decoration:none"' : '') + '>' + medal(i) + u.av + '<div class="w"><b>' + esc(x.who) + '</b><div class="small muted">' + esc(x.txt) + ' · ' + WW.dmyIso(x.d) + '</div></div></' + tag + '>'; }).join('') : '') +
     Array.from({ length: Math.max(0, 5 - rows.length) }, (_, j) => '<div class="place">' + medal(rows.length + j) + '<div class="w muted">Open</div></div>').join('') + '</div>').join('');
   el.innerHTML = h;
 };

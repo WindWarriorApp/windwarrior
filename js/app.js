@@ -113,12 +113,7 @@ async function viewNews() {
   view.innerHTML = (data && data.length ? data.map(n => '<article class="card"><h2 style="font-size:20px">' + esc(n.title) + '</h2><div class="small muted">' + esc(n.posted_by || '') + (n.posted_at ? ' · ' + WW.dmy(n.posted_at, 'Australia/Perth') : '') + '</div>' + (n.photo_url ? '<img src="assets/news/' + esc(n.photo_url.split('/').pop()) + '" alt="' + esc(n.title) + '" style="width:100%;border-radius:12px;margin-top:10px" onerror="this.remove()">' : '') + '<p style="white-space:pre-line">' + esc(n.body) + '</p></article>').join('') : '<p class="empty">No news yet.</p>');
 }
 
-function viewProfile() {
-  const m = app.member || {};
-  view.innerHTML = '<div class="card"><h2 style="font-size:22px">' + esc(m.name || '') + '</h2><p class="muted">' + esc(app.user.email) + (m.role === 'admin' ? ' · admin' : '') + '</p>' +
-    '<label>Home coast</label>' + regionChips() + '<p class="small muted">Your coast is remembered on this device.</p><button class="btn alt" id="so2">Sign out</button></div>';
-  document.getElementById('so2').onclick = signOut;
-}
+function viewProfile() { return WW.viewProfileEdit(app, view, regionChips, signOut); }
 
 function viewAbout() {
   view.innerHTML = '<div class="card"><img src="assets/logo-sm.png" alt="WindWarrior logo" style="width:120px"><h2>WindWarrior Forecaster</h2><p>A members-only platform with marine forecast and current-condition information for key wave sailing, SUP, foiling and surfing spots.</p><p>The WindWarrior Predictor combines forecast wind, direction, swell, period and tide with local knowledge of what makes each spot light up. Five 👌🏼 means everything lines up.</p><p class="small muted">Forecast model: Open-Meteo. Live gauges: Bureau of Meteorology and LMYC. Cervantes ratings currently use the interim engine (direction + wind); the full Cervantes Predictor rules are being ported from the old app.</p></div>';
@@ -164,7 +159,7 @@ async function render() {
   if (!app.loadedAt || Date.now() - app.loadedAt > 10 * 60e3) { view.innerHTML = '<p class="loading">Loading forecasts…</p>'; await loadCore(); }
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   const [k, ...rest] = h.split('-'), arg = rest.join('-');
-  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', king: 'kings', day: 'today', log: 'today', upload: 'sessions' }[k] || k;
+  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', king: 'kings', member: 'kings', day: 'today', log: 'today', upload: 'sessions' }[k] || k;
   tabs.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   titleEl.textContent = TITLES[tab] || 'WindWarrior';
   try {
@@ -180,7 +175,8 @@ async function render() {
     else if (k === 'kings') await WW.viewKings(app, view);
     else if (k === 'king') await WW.viewKing(app, view, arg);
     else if (k === 'news') await viewNews();
-    else if (k === 'profile') viewProfile();
+    else if (k === 'profile') await viewProfile();
+    else if (k === 'member') await WW.viewMember(app, view, arg);
     else if (k === 'about') viewAbout();
     else viewHome();
   } catch (e) { console.error(e); view.innerHTML = '<p class="msg err">Something went wrong: ' + esc(e.message) + '</p>'; }
