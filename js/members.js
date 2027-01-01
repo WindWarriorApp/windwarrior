@@ -104,7 +104,9 @@ WW.viewProfileEdit = async function (app, el, regionChips, signOut) {
     '<div class="privbox"><b>Private – only you can see these</b><p class="small muted" style="margin:2px 0 8px">Used later to tailor ratings and sail suggestions to you.</p>' +
     '<label for="pWeight">Weight band (kg)</label><select id="pWeight"><option value="">Not set</option>' + WEIGHT.map(w => '<option' + (P.weight_band === w ? ' selected' : '') + '>' + w + '</option>').join('') + '</select>' +
     '<label for="pMin">Lowest wind you’ll go out in (kn)</label><input id="pMin" type="number" min="5" max="40" step="1" value="' + (P.min_wind_kn || '') + '"></div>' +
+    '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="pCrew"' + (P.crew_alerts === false ? '' : ' checked') + ' style="width:auto;min-height:0"> Email me the crew alert when any spot is forecast 5👌🏼</label>' +
     '<div id="pMsg"></div><button class="btn" id="pSave">Save profile</button> <a class="btn alt" href="#member-' + me.id + '">See my profile card</a></div>' +
+    '<div class="card" id="alBox"></div>' +
     '<div class="card"><label>Home coast</label>' + regionChips() + '<p class="small muted">Your coast is remembered on this device.</p><button class="btn alt" id="so2">Sign out</button></div>';
   el.querySelectorAll('#pHome .chip, #pSports .chip').forEach(b => b.onclick = () => b.classList.toggle('on'));
   const qBox = el.querySelector('#pQuiver');
@@ -112,6 +114,7 @@ WW.viewProfileEdit = async function (app, el, regionChips, signOut) {
   bindQ();
   el.querySelector('#qAdd').onclick = () => { qBox.insertAdjacentHTML('beforeend', qRow({ kind: 'sail' }, qBox.children.length)); bindQ(); };
   el.querySelector('#so2').onclick = signOut;
+  if (WW.viewAlerts) WW.viewAlerts(app, el.querySelector('#alBox'), me);
   el.querySelector('#avFile').onchange = async e => {
     const f = e.target.files[0], msg = el.querySelector('#avMsg'); if (!f) return;
     msg.innerHTML = '<p class="msg">Uploading…</p>';
@@ -126,12 +129,89 @@ WW.viewProfileEdit = async function (app, el, regionChips, signOut) {
     const upd = { blurb: el.querySelector('#pBlurb').value.trim() || null, home_spots: [...el.querySelectorAll('#pHome .chip.on')].map(x => x.dataset.v),
       sports: [...el.querySelectorAll('#pSports .chip.on')].map(x => x.dataset.v), quiver };
     const mn = parseInt(el.querySelector('#pMin').value, 10);
-    const pv = { member_id: me.id, weight_band: el.querySelector('#pWeight').value || null, min_wind_kn: mn >= 5 && mn <= 40 ? mn : null, updated_at: new Date().toISOString() };
+    const pv = { member_id: me.id, weight_band: el.querySelector('#pWeight').value || null, min_wind_kn: mn >= 5 && mn <= 40 ? mn : null, crew_alerts: el.querySelector('#pCrew').checked, updated_at: new Date().toISOString() };
     const [r1, r2] = await Promise.all([app.sb.from('members').update(upd).eq('id', me.id), app.sb.from('member_private').upsert(pv)]);
     b.disabled = false;
     const err = r1.error || r2.error;
     msg.innerHTML = err ? '<p class="msg err">' + esc(err.message) + '</p>' : '<p class="msg ok">Profile saved.</p>';
     if (!err) await WW.loadMembers(app, true);
   };
+};
+})();
+
+// ---------- My alerts (condition alerts, emailed at 6pm spot time by the ww-alerts job) ----------
+(function () {
+const { esc } = WW, C16 = WW.CARD, SPORT = { Windsurf: 'Sail', SUP: 'SUP', Surf: 'Surf' };
+const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+function preview(app, a) {
+  const hits = [];
+  (a.spots || []).forEach(name => {
+    const s = app.spots.find(x => x.name === name), F = app.fc[name + '|wind'] && app.fc[name + '|wind'].data, M = app.fc[name + '|marine'] && app.fc[name + '|marine'].data;
+    if (!s || !F) return;
+    const days = WW.days(F), d0 = Math.max(0, days.indexOf(WW.isoDay(new Date(), s.tz)));
+    for (let d = d0 + 1; d <= d0 + (a.days_ahead || 3) && d < days.length; d++) { const m = WW.alertMatch(a, s, F, M, d); if (m) hits.push(WW.spotName(name) + ' ' + WW.dayLabel(days[d]) + ': ' + WW.alertLine(m)); }
+  });
+  return hits;
+}
+WW.viewAlerts = async function (app, box, me) {
+  const { data } = await app.sb.from('member_alerts').select('*').eq('member_id', me.id).order('id');
+  const list = data || [];
+  const item = a => {
+    const hits = preview(app, a);
+    return '<div class="board" style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b>' + esc(a.name || (a.spots || []).map(WW.spotName).join(', ')) + '</b>' + (a.active ? '' : ' <span class="tag">off</span>') +
+      '<div class="small muted">' + esc(SPORT[a.sport] + ' · ' + (a.name ? (a.spots || []).map(WW.spotName).join(', ') + ' · ' : '') + WW.alertSummary(a)) + '</div></div>' +
+      '<button class="btn alt small-btn" data-edit="' + a.id + '">Edit</button></div>' +
+      '<div class="small" style="margin-top:6px;color:' + (hits.length ? '#13695F' : '#6B7785') + '">' + (hits.length ? '✅ On now: ' + esc(hits.join(' · ')) : 'Nothing lines up in the current forecast') + '</div></div>';
+  };
+  box.innerHTML = '<h2 style="font-size:20px;margin:0 0 4px">My alerts</h2><p class="small muted" style="margin:0 0 10px">Set the conditions you want. At 6pm (spot time) we check the forecast and email you when a spot lines up – once per spot and day.</p>' +
+    (list.length ? list.map(item).join('') : '<p class="empty">No alerts yet.</p>') + '<div id="alForm"></div><button class="btn" id="alAdd">+ New alert</button>';
+  box.querySelector('#alAdd').onclick = () => form({});
+  box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => form(list.find(x => x.id === +b.dataset.edit)));
+
+  function form(a) {
+    const f = box.querySelector('#alForm'); box.querySelector('#alAdd').hidden = true;
+    const sel = new Set(a.spots || []), pick = new Set(a.dirs || []), mode = a.dir_mode || 'best';
+    const reg = app.region(), spots = app.spots.slice().sort((x, y) => (x.region === reg ? 0 : 1) - (y.region === reg ? 0 : 1));
+    f.innerHTML = '<div class="board"><h3>' + (a.id ? 'Edit alert' : 'New alert') + '</h3>' +
+      '<label for="alName">Name (optional)</label><input id="alName" maxlength="60" value="' + esc(a.name || '') + '" placeholder="e.g. Hang Over wave day">' +
+      '<label>Spots</label><div class="chips" id="alSpots">' + spots.map(s => '<button type="button" class="chip' + (sel.has(s.name) ? ' on' : '') + '" data-v="' + esc(s.name) + '">' + esc(WW.spotName(s.name)) + '</button>').join('') + '</div>' +
+      '<label>Sport</label><div class="chips" id="alSport">' + Object.keys(SPORT).map(k => '<button type="button" class="chip' + ((a.sport || 'Windsurf') === k ? ' on' : '') + '" data-v="' + k + '">' + SPORT[k] + '</button>').join('') + '</div>' +
+      '<div style="display:flex;gap:10px"><div style="flex:1"><label for="alWmin">Wind at least (kn)</label><input id="alWmin" type="number" min="0" max="60" value="' + (a.wind_min != null ? a.wind_min : (a.id ? '' : 20)) + '"></div><div style="flex:1"><label for="alWmax">No more than (kn)</label><input id="alWmax" type="number" min="0" max="60" value="' + (a.wind_max != null ? a.wind_max : '') + '" placeholder="no limit"></div></div>' +
+      '<p class="small muted" style="margin:4px 0 0">At Hang Over, Temples, Looney Tunes, Thirsty and Kooks this is the local wind (forecast gust), the same as the charts.</p>' +
+      '<label>Wind direction</label><div class="chips" id="alMode">' + [['best', 'Spot’s best'], ['good', 'Best + good'], ['pick', 'Pick directions'], ['any', 'Any']].map(([k, t]) => '<button type="button" class="chip' + (mode === k ? ' on' : '') + '" data-v="' + k + '">' + t + '</button>').join('') + '</div>' +
+      '<div class="chips" id="alDirs"' + (mode === 'pick' ? '' : ' hidden') + '>' + C16.map(c => '<button type="button" class="chip' + (pick.has(c) ? ' on' : '') + '" data-v="' + c + '" style="min-width:52px;padding:0 8px">' + c + '</button>').join('') + '</div>' +
+      '<div style="display:flex;gap:10px"><div style="flex:1"><label for="alSw">Swell at least (m)</label><input id="alSw" type="number" min="0" max="10" step="0.1" value="' + (a.swell_min != null ? a.swell_min : '') + '" placeholder="any"></div><div style="flex:1"><label for="alPer">Period at least (s)</label><input id="alPer" type="number" min="0" max="25" step="1" value="' + (a.period_min != null ? a.period_min : '') + '" placeholder="any"></div></div>' +
+      '<div style="display:flex;gap:10px"><div style="flex:1"><label for="alHrs">For at least (hours, daylight)</label><select id="alHrs">' + [1, 2, 3, 4, 5, 6].map(n => '<option' + ((a.min_hours || 2) === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>' +
+      '<div style="flex:1"><label for="alDays">Look ahead (days)</label><select id="alDays">' + [1, 2, 3, 4, 5, 6].map(n => '<option value="' + n + '"' + ((a.days_ahead || 3) === n ? ' selected' : '') + '>' + (n === 1 ? 'Tomorrow only' : 'Next ' + n + ' days') + '</option>').join('') + '</select></div></div>' +
+      '<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="alOn"' + (a.active === false ? '' : ' checked') + ' style="width:auto;min-height:0"> Alert is on</label>' +
+      '<div id="alMsg"></div><div id="alPrev" class="small" style="margin:8px 0"></div><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="alSave">Save alert</button><button class="btn alt" id="alCancel" type="button">Cancel</button>' + (a.id ? '<button class="btn alt" id="alDel" type="button">Delete</button>' : '') + '</p></div>';
+    const chipsToggle = (id, single) => f.querySelectorAll('#' + id + ' .chip').forEach(b => b.onclick = () => {
+      if (single) f.querySelectorAll('#' + id + ' .chip').forEach(x => x.classList.toggle('on', x === b)); else b.classList.toggle('on');
+      if (id === 'alMode') f.querySelector('#alDirs').hidden = b.dataset.v !== 'pick';
+      showPrev();
+    });
+    chipsToggle('alSpots'); chipsToggle('alSport', true); chipsToggle('alMode', true); chipsToggle('alDirs');
+    const read = () => ({
+      member_id: me.id, name: f.querySelector('#alName').value.trim() || null,
+      spots: [...f.querySelectorAll('#alSpots .chip.on')].map(x => x.dataset.v), sport: (f.querySelector('#alSport .chip.on') || {}).dataset?.v || 'Windsurf',
+      wind_min: num(f.querySelector('#alWmin').value), wind_max: num(f.querySelector('#alWmax').value),
+      dir_mode: (f.querySelector('#alMode .chip.on') || {}).dataset?.v || 'best', dirs: [...f.querySelectorAll('#alDirs .chip.on')].map(x => x.dataset.v),
+      swell_min: num(f.querySelector('#alSw').value), period_min: num(f.querySelector('#alPer').value),
+      min_hours: +f.querySelector('#alHrs').value, days_ahead: +f.querySelector('#alDays').value, active: f.querySelector('#alOn').checked, updated_at: new Date().toISOString()
+    });
+    const showPrev = () => { const h = preview(app, read()); f.querySelector('#alPrev').innerHTML = h.length ? '<span style="color:#13695F">✅ With the current forecast this would alert: ' + esc(h.join(' · ')) + '</span>' : '<span class="muted">Nothing lines up in the current forecast.</span>'; };
+    f.querySelectorAll('input,select').forEach(x => x.oninput = showPrev); showPrev();
+    f.querySelector('#alCancel').onclick = () => WW.viewAlerts(app, box, me);
+    if (a.id) f.querySelector('#alDel').onclick = async () => { await app.sb.from('member_alerts').delete().eq('id', a.id); WW.viewAlerts(app, box, me); };
+    f.querySelector('#alSave').onclick = async () => {
+      const v = read(), msg = f.querySelector('#alMsg');
+      if (!v.spots.length) { msg.innerHTML = '<p class="msg err">Pick at least one spot.</p>'; return; }
+      if (v.dir_mode === 'pick' && !v.dirs.length) { msg.innerHTML = '<p class="msg err">Pick at least one direction.</p>'; return; }
+      if (v.wind_min != null && v.wind_max != null && v.wind_max < v.wind_min) { msg.innerHTML = '<p class="msg err">The wind maximum is below the minimum.</p>'; return; }
+      const r = a.id ? await app.sb.from('member_alerts').update(v).eq('id', a.id) : await app.sb.from('member_alerts').insert(v);
+      if (r.error) { msg.innerHTML = '<p class="msg err">' + esc(r.error.message) + '</p>'; return; }
+      WW.viewAlerts(app, box, me);
+    };
+  }
 };
 })();
