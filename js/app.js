@@ -58,7 +58,7 @@ function spotCard(s, d) {
 function viewToday() {
   const r = app.region(), list = app.spots.filter(s => s.region === r && F(s.name));
   const upd = Object.values(app.fc).filter(x => x.feed === 'wind').map(x => x.fetched_at).sort().pop();
-  view.innerHTML = regionChips() + (list.length ? list.map(s => spotCard(s, 0)).join('') : '<p class="empty">Forecasts are loading – try again in a minute.</p>') +
+  view.innerHTML = regionChips() + (r === 'Cervantes' ? WW.buoyStrip(app.fc) : '') + (list.length ? list.map(s => spotCard(s, 0)).join('') : '<p class="empty">Forecasts are loading – try again in a minute.</p>') +
     (upd ? '<p class="small muted" style="text-align:center">Forecast updated ' + new Date(upd).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + ' · model data, Open-Meteo · live gauges, BOM</p>' : '');
 }
 

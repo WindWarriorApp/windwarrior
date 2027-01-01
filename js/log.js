@@ -14,7 +14,7 @@ WW.viewDay = async function (app, el, name) {
   const rt = WW.rate(s, F, 0, M) || {}, nm = WW.spotName(s.name), [sr, ss] = WW.sun(F, 0), off = Number(s.tide_offset) || 0;
   let h = '<p><a href="#today">‹ Today</a></p><div class="card"><h2 style="font-size:26px">' + esc(nm) + '</h2><div class="muted">' + esc(WW.dayLabel(WW.days(F)[0] || '')) + ' · detailed forecast</div>' +
     '<div class="rating" style="margin-top:4px">' + WW.hands(rt.stars) + ' <span class="small muted">' + rt.stars + ' / 5' + ' · best ' + WW.rtLine(rt) + '</span></div>' +
-    WW.legend + WW.dayChart(s, F, M, 0, rt) + '</div>';
+    WW.legend + WW.dayChart(s, F, M, 0, rt) + '</div>' + (s.region === 'Cervantes' && s.kind === 'Ocean' ? WW.buoyStrip(app.fc) : '');
   // hourly breakdown
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">Hour by hour</h3><div style="overflow-x:auto"><table class="hours"><thead><tr><th>Time</th><th>Wind</th><th>Dir</th>' + (M ? '<th>Swell</th><th>Tide</th>' : '') + '<th>Temp</th></tr></thead><tbody>';
   for (let i = Math.max(0, Math.floor(sr) - 1); i <= Math.min(23, Math.ceil(ss)); i++) {

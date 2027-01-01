@@ -219,6 +219,26 @@ WW.weather = function (F, d) {
 };
 WW.days = F => (F && F.daily && F.daily.time) ? F.daily.time : [];
 
+// ---------- live wave buoys off Jurien (UWA, via AODN) ----------
+// forecast_cache 'Jurien buoys|buoy' = GeoJSON features (site_name, TIME UTC, significant_wave_height, peak_wave_period, peak_wave_direction)
+const BUOY_NAME = { 'Jurien': 'DoT Jurien buoy', 'Jurien Bay Inshore': 'UWA Inshore (26 m)', 'Jurien Bay Offshore': 'UWA Offshore (40 m)', 'Jurien Fad 29': 'UWA FAD 29 (offshore)' };
+WW.buoys = function (cache) {
+  const c = cache && cache['Jurien buoys|buoy'], fs = c && c.data && c.data.features; if (!fs) return [];
+  const by = {};
+  fs.forEach(f => { const p = f.properties || {}, t = Date.parse(String(p.TIME || '').replace(/Z?$/, 'Z')); if (!p.site_name || !isFinite(t)) return;
+    const b = by[p.site_name] = by[p.site_name] || { site: p.site_name };
+    if (p.significant_wave_height != null && (!b.hT || t > b.hT)) { b.hT = t; b.hs = +p.significant_wave_height; b.tp = p.peak_wave_period; b.dir = p.peak_wave_direction; } });
+  return Object.values(by).filter(b => b.hs != null && Date.now() - b.hT < 8 * 3600e3)
+    .sort((a, b) => Object.keys(BUOY_NAME).indexOf(a.site) - Object.keys(BUOY_NAME).indexOf(b.site));
+};
+WW.buoyStrip = function (cache) {
+  const L = WW.buoys(cache); if (!L.length) return '';
+  const tm = t => new Date(t).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit', timeZone: 'Australia/Perth' });
+  return '<div class="card" style="padding:12px 14px"><div class="small" style="font-weight:700;letter-spacing:.04em">🌊 LIVE WAVE BUOYS · JURIEN BAY (≈40 km N of Hang Over)</div>' +
+    L.map(b => '<div class="small" style="margin-top:4px"><b>' + esc(BUOY_NAME[b.site] || b.site) + '</b> ' + b.hs.toFixed(1) + ' m' + (b.tp ? ' · ' + Math.round(b.tp) + ' s' : '') + (b.dir != null ? ' · ' + dir(b.dir) : '') + ' <span class="muted">(' + tm(b.hT) + ')</span></div>').join('') +
+    '<div class="small muted" style="margin-top:4px">Measured wave height (swell + wind waves), open ocean – not adjusted for each break. Data: UWA and WA Dept of Transport via AODN.</div></div>';
+};
+
 // ---------- live estimate ----------
 function parseObs(name, data) {
   if (!data) return [];
