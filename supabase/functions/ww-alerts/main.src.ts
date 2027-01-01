@@ -97,6 +97,7 @@ async function run(req) {
   if (cfg.crew_5star) {
     const hits = [];
     for (const s of due) {
+      if (s.region !== 'Cervantes') continue;                                   // Kev 1 Jan: crew alert only where the full Predictor rules exist
       const F = C[s.name + '|wind'], M = C[s.name + '|marine']; if (!F) continue;
       const d0 = dayIdx(F, s.tz), days = WW.days(F);
       for (let d = d0 + 1; d <= d0 + 3 && d < days.length; d++) {

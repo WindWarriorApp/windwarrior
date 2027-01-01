@@ -15,7 +15,7 @@ const LIVE = {
 const DISPLAY = { 'Dutch Inn': 'Dutchies', 'Pinnaroo': 'Pinnaroo Point', 'Green Head': 'Centre Break', 'Wedge': 'Back Beach', 'Wedge Island': 'Wedge Island' };
 WW.spotName = n => DISPLAY[n] || n;
 // Break name + its location (Kev 1 Jan 2027): Centre Break · Green Head, Back Beach · Wedge, Wedge Island · Wedge
-const AREA = { 'Green Head': 'Green Head', 'Wedge': 'Wedge', 'Wedge Island': 'Wedge' };
+const AREA = { 'Green Head': 'Green Head', 'Wedge': 'Wedge', 'Wedge Island': 'Wedge', 'Muddies': 'Old Bar' };
 WW.spotArea = (n, region) => AREA[n] || region || '';
 WW.spotFull = n => AREA[n] ? WW.spotName(n) + ' · ' + AREA[n] : WW.spotName(n);
 
