@@ -43,15 +43,19 @@ async function load(app) {
   if (app.cache.kings) return app.cache.kings;
   const [b, w, s] = await Promise.all([
     app.sb.from('boards').select('*').order('sort'),
-    app.sb.from('waves').select('rider_name,break,wave_date,session_key,metres,secs,turns').gte('wave_date', '2023-01-01'),
-    app.sb.from('track_sessions').select('rider_name,spot,session_date,private,best_500m_kn,best_nm_kn,best_hour_kn,alpha_500_kn,gybe_streak,longest_run_m')
+    app.sb.from('waves').select('rider_name,break,wave_date,session_key,metres,secs,turns,sport').gte('wave_date', '2023-01-01'),
+    app.sb.from('track_sessions').select('rider_name,spot,session_date,private,sport,best_500m_kn,best_nm_kn,best_hour_kn,alpha_500_kn,gybe_streak,longest_run_m')
   ]);
   return (app.cache.kings = { boards: b.data || [], W: w.data || [], S: s.data || [] });
 }
 
+// Windsurf / SUP / Surf each get their own boards (speed boards are windsurf only)
+const sportChips = sp => '<div class="chips" role="group" aria-label="Sport">' + ['Windsurf', 'SUP', 'Surf'].map(k => '<button class="chip' + (sp === k ? ' on' : '') + '" data-pref="kingSport" data-val="' + k + '">' + k + '</button>').join('') + '</div>';
+const bySport = (rows, sp) => rows.filter(x => (x.sport || 'Windsurf') === sp);
 WW.viewKings = async function (app, el) {
-  const { boards, W, S } = await load(app);
-  let h = '<div class="kings-hero"><h2>Kings of the breaks</h2><p>King points: every wave scores 5 + 1 per 10 m + 5 per turn. A session counts its best 3 waves. Season runs September to April.</p></div>';
+  const all = await load(app), sp = app.pref('kingSport', 'Windsurf'), W = bySport(all.W, sp), S = bySport(all.S, sp);
+  const boards = all.boards.filter(b => sp === 'Windsurf' || b.kind !== 'Speed');
+  let h = '<div class="kings-hero"><h2>Kings of the breaks</h2><p>King points: every wave scores 5 + 1 per 10 m + 5 per turn. A session counts its best 3 waves. Season runs September to April.</p></div>' + sportChips(sp);
   h += boards.map(b => {
     const { lead } = compute(b, W, S, 'all');
     return '<a class="k-item" href="#king-' + encodeURIComponent(b.name) + '"><div class="t">' + esc(b.title) + '</div><div class="d">' + esc(WW.spotName(b.name)) + (b.region ? ' · ' + esc(b.region) : '') + '</div><div class="lead">' + esc(lead || 'Open – no sessions yet') + '</div></a>';
@@ -60,7 +64,7 @@ WW.viewKings = async function (app, el) {
 };
 
 WW.viewKing = async function (app, el, name) {
-  const { boards, W, S } = await load(app);
+  const all = await load(app), sp = app.pref('kingSport', 'Windsurf'), W = bySport(all.W, sp), S = bySport(all.S, sp), boards = all.boards;
   const b = boards.find(x => x.name === name); if (!b) { el.innerHTML = '<p class="msg err">Board not found.</p>'; return; }
   const p = app.pref('kingPeriod', 'season'), { out } = compute(b, W, S, p);
   const medal = i => '<span class="m' + (i === 1 ? ' s' : i === 2 ? ' b' : i > 2 ? ' o' : '') + '">' + (i + 1) + '</span>';

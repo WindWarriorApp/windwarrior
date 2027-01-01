@@ -47,16 +47,19 @@ WW.sessionMap = function (ts, waves, map, focus) {
 
 WW.viewSessions = async function (app, el) {
   const me = app.user.email.toLowerCase();
-  const view = app.pref('sessView', 'mine'), spot = app.pref('sessSpot', '');
-  let q = app.sb.from('session_logs').select('id,member_email,rider_name,location,started_at,rating,source,sail_size,wind_obs,wave_obs,photos').order('started_at', { ascending: false }).limit(300);
+  const view = app.pref('sessView', 'mine'), spot = app.pref('sessSpot', ''), sport = app.pref('sessSport', '');
+  let q = app.sb.from('session_logs').select('id,member_email,rider_name,location,started_at,rating,source,sail_size,wind_obs,wave_obs,photos,sport').order('started_at', { ascending: false }).limit(300);
   if (view === 'mine') q = q.eq('member_email', me);
   if (spot) q = q.eq('location', spot);
+  if (sport) q = q.eq('sport', sport);
   const { data, error } = await q;
   if (error) { el.innerHTML = '<p class="msg err">' + esc(error.message) + '</p>'; return; }
   const thumbs = await WW.photoUrls(app, data.filter(x => x.photos && x.photos.length).map(x => x.photos[0]));
   const spots = [...new Set(app.spots.map(s => s.name))];
   let h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><a class="btn" href="#upload">Upload GPS tracks</a><a class="btn alt" href="#today">Log a session (pick a spot)</a></p><div class="chips" role="group" aria-label="Show">' + [['mine', 'Mine'], ['all', 'Everyone']].map(([k, t]) =>
     '<button class="chip' + (view === k ? ' on' : '') + '" data-pref="sessView" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
+  h += '<div class="chips" role="group" aria-label="Sport">' + [['', 'All sports'], ['Windsurf', 'Windsurf'], ['SUP', 'SUP'], ['Surf', 'Surf']].map(([k, t]) =>
+    '<button class="chip' + (sport === k ? ' on' : '') + '" data-pref="sessSport" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
   h += '<label for="spotSel" class="small">Spot</label><select id="spotSel" style="margin:4px 0 14px"><option value="">All spots</option>' +
     spots.map(s => '<option' + (s === spot ? ' selected' : '') + ' value="' + esc(s) + '">' + esc(WW.spotName(s)) + '</option>').join('') + '</select>';
   h += '<div class="list">' + (data.length ? data.map(x => {
@@ -64,7 +67,7 @@ WW.viewSessions = async function (app, el) {
     const th = x.photos && x.photos.length && thumbs[x.photos[0]];
     return '<a class="item" href="#session-' + x.id + '">' + (th ? '<img src="' + esc(th) + '" alt="" style="width:52px;height:52px;object-fit:cover;border-radius:10px;flex:none">' : '') + '<div class="main"><div class="t">' + esc(WW.spotName(x.location || 'Other')) + ' ' + (x.rating ? '<span class="muted">' + WW.hands(x.rating) + '</span>' : '') + '</div>' +
       '<div class="d">' + esc(x.rider_name || '') + ' · ' + (x.started_at ? WW.dmy(x.started_at, tz) : '') + (x.sail_size ? ' · ' + esc(x.sail_size) : '') + '</div></div>' +
-      (x.source === 'GPS' ? '<span class="badge">GPS</span>' : '') + '</a>';
+      (x.sport && x.sport !== 'Windsurf' ? '<span class="badge">' + esc(x.sport) + '</span>' : '') + (x.source === 'GPS' ? '<span class="badge">GPS</span>' : '') + '</a>';
   }).join('') : '<p class="empty">No sessions yet.</p>') + '</div>';
   el.innerHTML = h;
   el.querySelector('#spotSel').onchange = e => { app.setPref('sessSpot', e.target.value); app.render(); };

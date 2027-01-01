@@ -342,6 +342,52 @@ function reefRides(points, face) {
   var lS = 0, lM = 0; rides.forEach(function (r) { lS = Math.max(lS, r.s); lM = Math.max(lM, r.m); });
   return { waves: rides.length, longestS: lS, longestM: lM, rides: rides };
 }
+// SUP / surf (paddle-powered, 1 Jan 2027): a wave = caught from sitting / paddling (under `catchKn` within 10 s before), then riding at
+// `rideKn`+ towards the beach or along it (within 110° of shoreward – never heading back out), 4–60 s, 15–400 m, overall direction within
+// 100° of shoreward, ended by a stop / pull-out (under catchKn) or turning back out within 10 s. Paddling out (heading out to sea) never counts.
+var PADDLE = { Surf: { rideKn: 5.5, holdKn: 4.5, catchKn: 4 }, SUP: { rideKn: 6, holdKn: 5, catchKn: 4.5 } };
+function paddleRides(points, face, sport) {
+  if (face == null || !points || points.length < 20) return null;
+  var P = PADDLE[sport] || PADDLE.Surf, shore = (face + 180) % 360, s = [];
+  for (var i = 1; i < points.length - 1; i++) {
+    var a = points[i - 1], c = points[i + 1], dt = (c.t - a.t) / 1000; if (dt <= 0 || dt > 20) continue;
+    var sg = (((bearing(a, c) - shore) % 360) + 540) % 360 - 180;
+    s.push({ t: points[i].t, lat: points[i].lat, lon: points[i].lon, kn: hav(a, c) / dt * 3600 / 1.852, rel: Math.abs(sg) });
+  }
+  function riding(x) { return x.kn >= P.rideKn && x.rel <= 110; }
+  function holding(x) { return x.kn >= P.holdKn && x.rel <= 120; }
+  var rides = [], i2 = 0;
+  while (i2 < s.length) {
+    if (!riding(s[i2])) { i2++; continue; }
+    var j = i2;
+    while (j + 1 < s.length && (s[j + 1].t - s[j].t) < 8000 && (riding(s[j + 1]) || holding(s[j + 1]))) j++;
+    var dur = (s[j].t - s[i2].t) / 1000, m = 0, top = 0;
+    for (var q = i2 + 1; q <= j; q++) m += hav(s[q - 1], s[q]) * 1000;
+    for (var q2 = i2; q2 <= j; q2++) top = Math.max(top, s[q2].kn);
+    var caught = false, k = i2 - 1; while (k >= 0 && s[i2].t - s[k].t <= 10000) { if (s[k].kn < P.catchKn) { caught = true; break; } k--; }
+    var out = false, e = j + 1; while (e < s.length && s[e].t - s[j].t <= 10000) { if (s[e].kn < P.catchKn || s[e].rel > 120) { out = true; break; } e++; }
+    if (e >= s.length) out = true;
+    var vx = 0, vy = 0; for (var q3 = i2 + 1; q3 <= j; q3++) { var dd = hav(s[q3 - 1], s[q3]), bb = bearing(s[q3 - 1], s[q3]) * Math.PI / 180; vx += dd * Math.cos(bb); vy += dd * Math.sin(bb); }
+    var mean = (Math.atan2(vy, vx) * 180 / Math.PI + 360) % 360, mrel = Math.abs((((mean - shore) % 360) + 540) % 360 - 180);
+    if (caught && out && mrel <= 100 && dur >= 4 && dur <= 60 && m >= 15 && m <= 400) {
+      rides.push({ t: s[i2].t, lat: s[i2].lat, lon: s[i2].lon, lat2: s[j].lat, lon2: s[j].lon, s: Math.round(dur), m: Math.round(m), kn: Math.round(m / dur * 1.944 * 10) / 10,
+        top: Math.round(Math.max(top, m / dur * 1.944) * 10) / 10, turns: rideTurns(rawRide(points, s[i2].t, s[j].t)), path: encodeTrack(s.slice(i2, j + 1), 30) });
+    }
+    i2 = j + 1;
+  }
+  var lS = 0, lM = 0; rides.forEach(function (r) { lS = Math.max(lS, r.s); lM = Math.max(lM, r.m); });
+  return { waves: rides.length, longestS: lS, longestM: lM, rides: rides };
+}
+// Sport of an activity: the rider's choice wins; else the watch / Strava type if it says SUP or surf; else windsurf.
+function sportOf(trk, chosen) {
+  if (chosen === 'SUP' || chosen === 'Surf' || chosen === 'Windsurf') return chosen;
+  if (trk.sportCode === 37) return 'SUP';
+  if (trk.sportCode === 38) return 'Surf';
+  var t = String(trk.type || '') + ' ' + String(trk.hint || '');
+  if (/stand ?up ?paddl|standuppaddl|\bSUP\b|paddleboard/i.test(t)) return 'SUP';
+  if (/surf/i.test(t) && !/wind|kite/i.test(t)) return 'Surf';
+  return 'Windsurf';
+}
 // Time spent at each spot: every GPS point goes to the nearest spot within ZONE_KM (reef spots: their pass-by radius).
 function zones(points) {
   var by = {}, own = new Array(points.length);
@@ -374,7 +420,7 @@ function sessionFrom(a, spot, trk, w) {
     startUtc: new Date(a.start).toISOString(), endUtc: new Date(a.end).toISOString(), mins: a.mins, km: a.km, top: a.top, best10: a.best10,
     planeMins: a.planeMins, avgPlane: a.avgPlane, runs: a.runs, runAxis: a.runAxis, windAxis: a.windAxis,
     best500: a.best500, bestNm: a.bestNm, bestHour: a.bestHour, alpha500: a.alpha500, gybesMade: a.gybesMade, gybesDropped: a.gybesDropped, gybeStreak: a.gybeStreak, longestRunM: a.longestRunM,
-    sport: trk.type || '', private: a.start < CUTOFF_MS, lat: a.first.lat, lon: a.first.lon
+    sport: trk.sportName || 'Windsurf', private: a.start < CUTOFF_MS, lat: a.first.lat, lon: a.first.lon
   };
 }
 // Returns { skip: reason } or { sessions: [ ... ] } – one per spot when a session spends SPLIT_MIN+ minutes at several spots.
@@ -383,7 +429,9 @@ function crunch(trk, opts) {
   var a = analyse(trk); if (!a) return { skip: 'no GPS track' };
   var spot = matchSpot(a.points);
   var typeKnown = !!(trk.type || trk.sportCode != null);
+  var sport = sportOf(trk, opts.sport);
   var sail = typeKnown ? isSailType(trk.type, trk.sportCode) : null;
+  if (opts.sport === 'SUP' || opts.sport === 'Surf') sail = true;                                // rider said so – paddle speeds won't pass the 12 kn check
   // Many watches record sailing under the wrong profile (e.g. "Run", sport 1). Don't trust that alone:
   if (sail === false && trk.hint && SAIL_HINT_RE.test(trk.hint)) sail = true;                 // file / activity title says windsurf, kite, sail, foil…
   if (sail === false && (trk.sportCode === 0 || trk.sportCode === 1) && a.best10 >= 12) sail = null; // "run"/generic at 12+ kn for 10 s is not running – decide by spot
@@ -399,7 +447,8 @@ function crunch(trk, opts) {
   var ms = spotByName(spot.name), mso = ms ? (ms[5] || {}) : {};
   var face = waveK != null ? opt(+waveK).face : (mso.flat ? null : mso.face), side = waveK != null ? opt(+waveK).side : mso.side;
   var wo = waveK != null ? opt(+waveK) : mso;
-  var all = wo.outer ? reefRides(a.points, face) : waveRides(a.points, face, side, wo.beach), rides = [];
+  var all = sport !== 'Windsurf' ? paddleRides(a.points, face, sport) : wo.outer ? reefRides(a.points, face) : waveRides(a.points, face, side, wo.beach), rides = [];
+  trk.sportName = sport;
   if (all) all.rides.forEach(function (r) { r.zone = zoneOf(r); if (r.zone >= 0 ? !opt(r.zone).flat : !mso.flat) rides.push(r); });
   var parts = byTime.filter(function (k) { return z.secs[k] >= SPLIT_MIN * 60 || (opt(+k).pocket && rides.some(function (r) { return r.zone === +k; })); });
   var off = tzOffsetMin(a.start, (parts.length ? WW_SPOTS[+parts[0]][4] : spot.tz), a.first.lon);
@@ -510,9 +559,9 @@ function checkUploads() {
       if (!/^storage:/.test(u.track_file || '')) { setUpload({ id: u.upload_id, rider: u.member_email }, 'Failed', 'File is not in WindWarrior storage'); continue; }
       var uploader = String(u.uploaded_by || u.member_email || '').toLowerCase(), behalf = String(u.on_behalf_of || '').toLowerCase().trim();
       var rider = (behalf && ADMIN_EMAILS.indexOf(uploader) >= 0) ? behalf : String(u.member_email || uploader).toLowerCase();
-      var job = { id: u.upload_id, ref: u.track_file, rider: rider, riderName: u.rider_name || '', uploader: uploader, added: 0, skipped: {}, spots: {} };
-      var logs = sb('get', '/rest/v1/session_logs?select=id,top_speed_kn,distance_km,location&track_file=eq.' + q(u.track_file));
-      if (logs && logs.length) job.log = logs[0];
+      var job = { id: u.upload_id, ref: u.track_file, rider: rider, riderName: u.rider_name || '', uploader: uploader, sport: u.sport || null, added: 0, skipped: {}, spots: {} };
+      var logs = sb('get', '/rest/v1/session_logs?select=id,top_speed_kn,distance_km,location,sport&track_file=eq.' + q(u.track_file));
+      if (logs && logs.length) { job.log = logs[0]; if (!job.sport) job.sport = logs[0].sport || null; }
       setUpload(job, 'Processing', 'Crunching…');
       processJob(job, t0);
     }
@@ -538,7 +587,7 @@ function processJob(job, t0) {
       if (!trk) continue;
       var st = types[baseName(f.name)]; if (st) { trk.type = st; trk.sportCode = null; }
       trk.hint = baseName(f.name) + ' ' + (trk.name || '') + (files.length === 1 ? ' ' + blob.getName() : '');
-      var res = crunch(trk, { allowOld: ownOld });
+      var res = crunch(trk, { allowOld: ownOld, sport: job.sport });
       if (res.skip) { job.skipped[res.skip] = (job.skipped[res.skip] || 0) + 1; continue; }
       for (var p = 0; p < res.sessions.length; p++) {
         var s = res.sessions[p];
@@ -549,10 +598,10 @@ function processJob(job, t0) {
         try { var cd = fetchConditions(s); Object.keys(cd).forEach(function (k) { s[k] = cd[k]; }); } catch (x) {}
         s.start = s.date + 'T' + s.start + ':00'; s.end = s.date + 'T' + s.end + ':00';
         (s.rideObjs || []).forEach(function (r) { waveRows.push({ wave_key: job.rider + '|' + new Date(r.t).toISOString(), member_email: job.rider, rider_name: job.riderName,
-          session_group: s.group, session_key: s.key, spot: s.spot, 'break': s.spot, wave_date: s.date, wave_no: r.no, start_local: r.local, secs: r.s, metres: r.m,
+          session_group: s.group, session_key: s.key, spot: s.spot, sport: s.sport || 'Windsurf', 'break': s.spot, wave_date: s.date, wave_no: r.no, start_local: r.local, secs: r.s, metres: r.m,
           avg_kn: r.kn, top_kn: r.top, turns: r.turns, lat: r.lat, lon: r.lon, lat2: r.lat2, lon2: r.lon2, path_polyline: r.path }); });
         rows.push(sessionRow(s)); job.added++; job.spots[s.spot] = (job.spots[s.spot] || 0) + 1;
-        if (p === 0 && !job.log && !s.private && s.spot !== 'Other') logRows.push({ rider: job.rider, riderName: job.riderName, spot: s.spot, start: s.startUtc, end: s.end.slice(11, 16),
+        if (p === 0 && !job.log && !s.private && s.spot !== 'Other') logRows.push({ rider: job.rider, riderName: job.riderName, spot: s.spot, start: s.startUtc, end: s.end.slice(11, 16), sport: s.sport || 'Windsurf',
           spots: res.sessions.map(function (x) { return x.spot; }) });
       }
       if (rows.length >= 50) { insertRows('track_sessions', rows, 'session_key,start_utc'); rows.length = 0; }
@@ -602,7 +651,7 @@ function flushLogs(rows) {
     var from = new Date(t - 14 * 3600e3).toISOString(), to = new Date(t + 14 * 3600e3).toISOString();
     var have = sb('get', '/rest/v1/session_logs?select=location&member_email=eq.' + q(g.rider) + '&started_at=gte.' + q(from) + '&started_at=lte.' + q(to)) || [];
     if (have.some(function (h) { return sp.indexOf(h.location) >= 0; }) || out.some(function (o) { return o.member_email === g.rider && sp.indexOf(o.location) >= 0 && Math.abs(Date.parse(o.started_at) - t) < 14 * 3600e3; })) return;
-    out.push({ member_email: g.rider, rider_name: g.riderName || '', location: g.spot, started_at: new Date(t).toISOString(), session_end: g.end, source: 'GPS' });
+    out.push({ member_email: g.rider, rider_name: g.riderName || '', location: g.spot, started_at: new Date(t).toISOString(), session_end: g.end, source: 'GPS', sport: g.sport || 'Windsurf' });
   });
   insertRows('session_logs', out);
 }

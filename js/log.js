@@ -4,6 +4,7 @@ const { esc, r, dir, band } = WW;
 const SAILS = ['6.2m', '5.7m', '5.5m', '5.3m', '5.0m', '4.7m', '4.5m', '4.2m', '4.0m'];
 const BOARDS = ['115L +', '112L', '110L', '105L', '100L', '98L', '94L', '90L', '88L', '85L', '80L', '75L'];
 const TYPES = ['Wave Board | Quad', 'Wave Board | Thruster', 'Wave Board | Old Skool Single', 'FSW | Quad', 'FSW | Thruster', 'Freestyle', 'Slalom', 'Speed Machine'];
+const SPORTS = ['Windsurf', 'SUP', 'Surf'];
 const opts = (list, sel) => '<option value=""></option>' + list.map(v => '<option' + (v === sel ? ' selected' : '') + '>' + esc(v) + '</option>').join('');
 
 WW.viewDay = async function (app, el, name) {
@@ -42,10 +43,11 @@ WW.viewLog = function (app, el, name) {
   el.innerHTML = '<p><a href="#day-' + encodeURIComponent(name) + '">‹ ' + esc(WW.spotName(name)) + '</a></p><div class="card"><h2 style="font-size:22px">Log a session · ' + esc(WW.spotName(name)) + '</h2>' +
     '<form class="form" id="logForm" style="margin-top:10px">' +
     '<label for="lStart">Started (' + esc(s.tz.split('/')[1]) + ' time)</label><input id="lStart" type="datetime-local" value="' + nowLocal + '" required>' +
+    '<label for="lSport">Sport</label><select id="lSport">' + SPORTS.map(v => '<option' + (v === app.pref('lastSport', 'Windsurf') ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>' +
     '<label for="lEnd">Finished (time)</label><input id="lEnd" type="time">' +
     '<label for="lWind">Wind strength you had (kn)</label><input id="lWind" type="number" inputmode="decimal" min="0" max="80">' +
     '<label for="lWave">Wave size in metres</label><input id="lWave" type="number" inputmode="decimal" min="0" max="15" step="0.1">' +
-    '<label for="lSail">Sail size</label><select id="lSail">' + opts(SAILS, app.pref('lastSail', '')) + '</select>' +
+    '<label for="lSail">Sail size (windsurf)</label><select id="lSail">' + opts(SAILS, app.pref('lastSail', '')) + '</select>' +
     '<label for="lBoard">Board size</label><select id="lBoard">' + opts(BOARDS, app.pref('lastBoard', '')) + '</select>' +
     '<label for="lType">Board type</label><select id="lType">' + opts(TYPES, app.pref('lastType', '')) + '</select>' +
     '<label for="lRate">Session rating</label><select id="lRate"><option value=""></option>' + [1, 2, 3, 4, 5].map(n => '<option value="' + n + '">' + '👌🏼'.repeat(n) + '</option>').join('') + '</select>' +
@@ -63,7 +65,7 @@ WW.viewLog = function (app, el, name) {
       const startLocal = v('lStart'), startUtc = WW.localToUtc(startLocal, s.tz);
       let trackPath = null;
       const file = document.getElementById('lFile').files[0];
-      if (file) trackPath = await WW.uploadTrack(app, file, 'Log a session: ' + s.name);
+      if (file) trackPath = await WW.uploadTrack(app, file, 'Log a session: ' + s.name, v('lSport'));
       const pics = [...document.getElementById('lPics').files].slice(0, 3);
       if (pics.length) b.textContent = 'Uploading photos…';
       const photos = pics.length ? await WW.uploadPhotos(app, pics) : [];
@@ -71,11 +73,11 @@ WW.viewLog = function (app, el, name) {
       const row = {
         member_email: app.user.email.toLowerCase(), rider_name: (app.member && app.member.name) || app.user.email, location: s.name, started_at: startUtc,
         session_end: v('lEnd') || null, wind_obs: v('lWind') || null, wave_obs: v('lWave') || null, comments: v('lCom') || null,
-        sail_size: v('lSail') || null, board_size: v('lBoard') || null, board_type: v('lType') || null, rating: v('lRate') ? Number(v('lRate')) : null,
+        sport: v('lSport') || 'Windsurf', sail_size: v('lSail') || null, board_size: v('lBoard') || null, board_type: v('lType') || null, rating: v('lRate') ? Number(v('lRate')) : null,
         top_speed_kn: v('lTop') ? Number(v('lTop')) : null, distance_km: v('lDist') ? Number(v('lDist')) : null, track_file: trackPath, photos, source: 'App',
         snapshot: F ? { n: s.name, r: WW.hands(rt && rt.stars), s: WW.peak(F, M, 0) } : null
       };
-      app.setPref('lastSail', row.sail_size || ''); app.setPref('lastBoard', row.board_size || ''); app.setPref('lastType', row.board_type || '');
+      app.setPref('lastSport', row.sport); app.setPref('lastSail', row.sail_size || ''); app.setPref('lastBoard', row.board_size || ''); app.setPref('lastType', row.board_type || '');
       const { data, error } = await app.sb.from('session_logs').insert(row).select('id').single();
       if (error) throw error;
       location.hash = '#session-' + data.id;
@@ -119,14 +121,14 @@ WW.localToUtc = function (local, tz) {
 };
 
 // Upload a track file to the member's private folder and queue it for the cruncher
-WW.uploadTrack = async function (app, file, note) {
+WW.uploadTrack = async function (app, file, note, sport) {
   if (file.size > 50 * 1024 * 1024) throw new Error(file.name + ' is over 50 MB');
   const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
   const path = app.user.id + '/' + id + '_' + file.name.replace(/[^\w.\-() ]+/g, '_');
   const up = await app.sb.storage.from('tracks').upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' });
   if (up.error) throw up.error;
   const me = app.user.email.toLowerCase();
-  const { error } = await app.sb.from('track_uploads').insert({ upload_id: id, member_email: me, rider_name: (app.member && app.member.name) || me, track_file: 'storage:tracks/' + path, uploaded_by: me, uploaded_at: new Date().toISOString(), status: 'Waiting – will be crunched soon' + (note ? ' (' + note + ')' : '') });
+  const { error } = await app.sb.from('track_uploads').insert({ upload_id: id, member_email: me, rider_name: (app.member && app.member.name) || me, track_file: 'storage:tracks/' + path, uploaded_by: me, uploaded_at: new Date().toISOString(), sport: sport || null, status: 'Waiting – will be crunched soon' + (note ? ' (' + note + ')' : '') });
   if (error) throw error;
   return 'storage:tracks/' + path;
 };
@@ -143,14 +145,15 @@ WW.viewUpload = async function (app, el) {
   const { data } = await app.sb.from('track_uploads').select('upload_id,track_file,uploaded_at,status').eq('uploaded_by', me).order('uploaded_at', { ascending: false }).limit(50);
   el.innerHTML = '<p><a href="#sessions">‹ Sessions</a></p><div class="card"><h2 style="font-size:22px">Upload GPS tracks</h2>' +
     '<p class="muted">Upload one session, or your whole history in one go. The cruncher finds each sailing session, works out the spot, and counts your waves, speeds and gybes.</p>' + WW.howTo +
-    '<form class="form" id="upForm"><label for="upFiles">Track files</label><input id="upFiles" type="file" multiple accept=".gpx,.fit,.tcx,.zip,.gz" required><div id="upMsg"></div><button class="btn" type="submit">Upload</button></form></div>' +
+    '<form class="form" id="upForm"><label for="upSport">Sport</label><select id="upSport"><option value="">From the watch (windsurf unless it says SUP / surf)</option>' + SPORTS.map(v => '<option' + (v === app.pref('upSport', '') ? ' selected' : '') + '>' + v + '</option>').join('') + '</select><label for="upFiles">Track files</label><input id="upFiles" type="file" multiple accept=".gpx,.fit,.tcx,.zip,.gz" required><div id="upMsg"></div><button class="btn" type="submit">Upload</button></form></div>' +
     '<h3 class="day-head">MY UPLOADS</h3><div class="list">' + ((data || []).length ? data.map(u => '<div class="item"><div class="main"><div class="t">' + esc(String(u.track_file || '').split('/').pop().replace(/^[0-9a-f-]{36}_/, '')) + '</div><div class="d">' + esc(u.status || '') + '</div></div><span class="small muted">' + (u.uploaded_at ? WW.dmy(u.uploaded_at, 'Australia/Perth') : '') + '</span></div>').join('') : '<p class="empty">No uploads yet.</p>') + '</div>';
   document.getElementById('upForm').onsubmit = async e => {
     e.preventDefault();
     const files = [...document.getElementById('upFiles').files], b = e.target.querySelector('button'), msg = document.getElementById('upMsg');
     b.disabled = true;
     try {
-      for (let i = 0; i < files.length; i++) { b.textContent = 'Uploading ' + (i + 1) + ' of ' + files.length + '…'; await WW.uploadTrack(app, files[i]); }
+      for (let i = 0; i < files.length; i++) { b.textContent = 'Uploading ' + (i + 1) + ' of ' + files.length + '…'; await WW.uploadTrack(app, files[i], null, document.getElementById('upSport').value); }
+      app.setPref('upSport', document.getElementById('upSport').value);
       app.render();
     } catch (err) { msg.innerHTML = '<p class="msg err">Upload stopped: ' + esc(err.message || err) + '</p>'; b.disabled = false; b.textContent = 'Upload'; }
   };
