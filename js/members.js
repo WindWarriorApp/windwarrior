@@ -193,7 +193,7 @@ WW.viewAlerts = async function (app, box, me) {
       '<button class="btn alt small-btn" data-edit="' + a.id + '">Edit</button></div>' +
       '<div class="small" style="margin-top:6px;color:' + (hits.length ? '#13695F' : '#6B7785') + '">' + (hits.length ? '✅ On now: ' + esc(hits.join(' · ')) : 'Nothing lines up in the current forecast') + '</div></div>';
   };
-  box.innerHTML = '<h2 style="font-size:20px;margin:0 0 4px">My alerts</h2><p class="small muted" style="margin:0 0 10px">Set the conditions you want. At 6pm (spot time) we check the forecast and email you when a spot lines up – once per spot and day.</p>' +
+  box.innerHTML = '<h2 style="font-size:20px;margin:0 0 4px">My alerts</h2><p class="small muted" style="margin:0 0 10px">Set the conditions you want. At 6pm (spot time) we check the forecast and let you know when a spot lines up (a notification if you’ve turned them on, otherwise an email) – once per spot and day.</p>' +
     (list.length ? list.map(item).join('') : '<p class="empty">No alerts yet.</p>') + '<div id="alForm"></div><button class="btn" id="alAdd">+ New alert</button>';
   box.querySelector('#alAdd').onclick = () => form({});
   box.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => form(list.find(x => x.id === +b.dataset.edit)));
