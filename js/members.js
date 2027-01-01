@@ -51,8 +51,8 @@ WW.viewMember = async function (app, el, id, opts) {
     WW.kingsCrowns ? WW.kingsCrowns(app) : {}
   ]);
   const myCrowns = (crowns[(m.name || '').trim().toLowerCase()] || []);
-  let h = (opts.embed ? '<h3 class="day-head">RIDER</h3>' : '<p><a href="javascript:history.back()">‹ Back</a></p>') + '<div class="card"><div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">' + WW.avatarHTML(m, 72, myCrowns.length > 0) +
-    '<div><h2 style="font-size:22px;margin:0">' + esc(m.name || '') + '</h2><div class="small muted">' +
+  let h = (opts.embed ? '<h3 class="day-head">RIDER</h3>' : '<p><a href="javascript:history.back()">‹ Back</a></p>') + '<div class="card"><div class="who-row" style="margin-bottom:10px"><span class="av-box">' + WW.avatarHTML(m, 72, myCrowns.length > 0) + '</span>' +
+    '<div class="who-text"><h2 style="font-size:22px;margin:0">' + esc(m.name || '') + '</h2><div class="small muted">' +
     esc([(m.home_spots || []).length ? 'Home break: ' + m.home_spots.map(WW.spotName).join(', ') : '', (m.sports || []).map(s => SPORT_LABEL[s] || s).join(' + ')].filter(Boolean).join(' · ')) + '</div></div></div>';
   if (m.blurb) h += '<p style="white-space:pre-line">' + esc(m.blurb) + '</p>';
   const q = Array.isArray(m.quiver) ? m.quiver : [];
@@ -86,8 +86,8 @@ WW.viewMemberEdit = async function (app, el, id) {
   const q = Array.isArray(m.quiver) ? m.quiver : [], home = new Set(m.home_spots || []), sports = new Set(m.sports || ['Windsurf']);
   const qRow = x => '<div class="qrow"><select class="qk">' + QUIVER_KINDS.map(([k, t]) => '<option value="' + k + '"' + (x.kind === k ? ' selected' : '') + '>' + t + '</option>').join('') +
     '</select><input class="qs" value="' + esc(x.size || '') + '" placeholder="e.g. 4.7 or 86" maxlength="20"><button type="button" class="btn alt small-btn qdel" aria-label="Remove">✕</button></div>';
-  el.innerHTML = '<p><a href="#member-' + m.id + '">‹ ' + esc(m.name) + '’s profile</a></p><div class="card"><div style="display:flex;align-items:center;gap:14px">' + WW.avatarHTML(m, 56) +
-    '<div><h2 style="font-size:22px;margin:0">Edit ' + esc(m.name) + '</h2><p class="small muted" style="margin:2px 0 0">Admin edit – their private details (weight, lowest wind) and alerts stay with them.</p></div></div>' +
+  el.innerHTML = '<p><a href="#member-' + m.id + '">‹ ' + esc(m.name) + '’s profile</a></p><div class="card"><div class="who-row"><span class="av-box">' + WW.avatarHTML(m, 56) + '</span>' +
+    '<div class="who-text"><h2 style="font-size:22px;margin:0">Edit ' + esc(m.name) + '</h2><p class="small muted" style="margin:2px 0 0">Admin edit – their private details (weight, lowest wind) and alerts stay with them.</p></div></div>' +
     '<label for="aBlurb">About (shown to members, 300 characters)</label><textarea id="aBlurb" rows="3" maxlength="300">' + esc(m.blurb || '') + '</textarea>' +
     '<label>Home breaks</label><div class="chips" id="aHome">' + app.spots.map(s => '<button type="button" class="chip' + (home.has(s.name) ? ' on' : '') + '" data-v="' + esc(s.name) + '">' + esc(WW.spotName(s.name)) + '</button>').join('') + '</div>' +
     '<label>Sports</label><div class="chips" id="aSports">' + ['Windsurf', 'SUP', 'Surf'].map(x => '<button type="button" class="chip' + (sports.has(x) ? ' on' : '') + '" data-v="' + x + '">' + SPORT_LABEL[x] + '</button>').join('') + '</div>' +
