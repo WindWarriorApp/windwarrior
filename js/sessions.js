@@ -110,6 +110,8 @@ WW.viewSession = async function (app, el, id) {
     h += '<div class="pics">' + pics.map(p => '<figure><a href="' + esc(urls[p] || '#') + '" target="_blank" rel="noopener"><img src="' + esc(urls[p] || '') + '" alt="Session photo by ' + esc(log.rider_name || '') + '"></a>' + (mine ? '<button class="btn alt small-btn" data-delpic="' + esc(p) + '">Remove</button>' : '') + '</figure>').join('') + '</div>';
     if (mine && pics.length < 3) h += '<label for="addPics" class="small">Add photos (up to ' + (3 - pics.length) + ' more)</label><input id="addPics" type="file" accept="image/*" multiple><div id="picMsg"></div>';
   }
+  const admin = app.member && app.member.role === 'admin';
+  if (mine || admin) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn alt" href="#edit-' + log.id + '">Edit session</a><button class="btn alt" id="delSess" type="button">Delete session</button></div><div id="delBox"></div>';
   h += '</div>';
   if (waves.length) h += '<h3 class="day-head">WAVES</h3><div class="list">' + waves.map(w => '<a class="item" href="#wave-' + encodeURIComponent(w.wave_key) + '"><span class="place"><span class="m" style="background:' + WW.WAVE_COLOURS[(w.wave_no - 1) % 10] + ';color:#fff">' + w.wave_no + '</span></span><div class="main"><div class="t">#' + w.wave_no + ' · ' + esc(WW.spotFull(w.break || w.spot)) + '</div><div class="d">' + r(w.secs) + ' s · ' + r(w.metres) + ' m · ' + f1(w.avg_kn) + ' kn avg · ' + (w.turns || 0) + ' turns</div></div></a>').join('') + '</div>';
   if (t && t.spot === 'Thirsty Point' && (t.best_500m_kn || t.gybes_made)) {
@@ -117,6 +119,23 @@ WW.viewSession = async function (app, el, id) {
       .map(([v, l]) => '<div class="num"><b>' + v + '</b><span>' + l + '</span></div>').join('') + '</div></div>';
   }
   el.innerHTML = h;
+  const del = el.querySelector('#delSess');
+  if (del) del.onclick = () => {
+    const box = el.querySelector('#delBox'); del.hidden = true;
+    box.innerHTML = '<div class="privbox" style="margin-top:10px"><b>Delete this session?</b><p class="small" style="margin:4px 0 8px">This can\u2019t be undone' + (pics.length ? ' – its photos are deleted too' : '') + '.</p>' +
+      (t ? '<label style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" id="delTrack" checked style="width:auto;min-height:0"> Also delete the GPS track' + (waves.length ? ' and its ' + waves.length + ' wave' + (waves.length === 1 ? '' : 's') + ' (they leave the Kings boards)' : '') + '</label>' : '') +
+      '<div id="delMsg"></div><div style="display:flex;gap:8px"><button class="btn" id="delYes" type="button" style="background:#B3261E">Yes, delete</button><button class="btn alt" id="delNo" type="button">Cancel</button></div></div>';
+    box.querySelector('#delNo').onclick = () => { box.innerHTML = ''; del.hidden = false; };
+    box.querySelector('#delYes').onclick = async () => {
+      const b = box.querySelector('#delYes'), msg = box.querySelector('#delMsg'); b.disabled = true; b.textContent = 'Deleting…';
+      try {
+        if (pics.length) await app.sb.storage.from('photos').remove(pics);
+        const { data, error } = await app.sb.rpc('ww_delete_session', { p_log: log.id, p_track: !!(box.querySelector('#delTrack') && box.querySelector('#delTrack').checked) });
+        if (error) throw error;
+        app.cache = {}; location.hash = '#sessions';
+      } catch (e) { b.disabled = false; b.textContent = 'Yes, delete'; msg.innerHTML = '<p class="msg err">' + esc(e.message || e) + '</p>'; }
+    };
+  };
   const add = el.querySelector('#addPics');
   if (add) add.onchange = async () => {
     const msg = el.querySelector('#picMsg'); msg.innerHTML = '<p class="msg">Uploading…</p>';
@@ -134,6 +153,44 @@ WW.viewSession = async function (app, el, id) {
   });
 };
 
+// Edit a session (own, or any as admin). A session with a GPS track keeps its spot, start and sport from the track.
+WW.viewEditLog = async function (app, el, id) {
+  const { data: log } = await app.sb.from('session_logs').select('*').eq('id', id).single();
+  if (!log) { el.innerHTML = '<p class="msg err">Session not found.</p>'; return; }
+  const mine = (log.member_email || '').toLowerCase() === app.user.email.toLowerCase(), admin = app.member && app.member.role === 'admin';
+  if (!mine && !admin) { el.innerHTML = '<p class="msg err">You can only edit your own sessions.</p>'; return; }
+  const { t } = await loadGps(app, log), gps = !!t || log.source === 'GPS';
+  const sp = app.spots.find(s => s.name === log.location) || { tz: 'Australia/Perth' }, p = WW.localParts(log.started_at, sp.tz);
+  const startLocal = p.y + '-' + p.m + '-' + p.d + 'T' + p.H + ':' + p.M, O = WW.logOpts, v0 = x => x == null ? '' : esc(String(x));
+  el.innerHTML = '<p><a href="#session-' + log.id + '">‹ Back to the session</a></p><div class="card"><h2 style="font-size:22px">Edit session · ' + esc(WW.spotFull(log.location || 'Other')) + '</h2>' +
+    (gps ? '<p class="small muted">Spot, start time and sport come from the GPS track, so they can\u2019t be changed here.</p>' : '') + '<form class="form" id="eForm" style="margin-top:10px">' +
+    (gps ? '' : '<label for="eSpot">Spot</label><select id="eSpot">' + app.spots.map(s => '<option value="' + esc(s.name) + '"' + (s.name === log.location ? ' selected' : '') + '>' + esc(WW.spotFull(s.name)) + '</option>').join('') + '</select>' +
+      '<label for="eStart">Started (local time)</label><input id="eStart" type="datetime-local" value="' + startLocal + '" required>' +
+      '<label for="eSport">Sport</label><select id="eSport">' + O.SPORTS.map(x => '<option' + (x === (log.sport || 'Windsurf') ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>') +
+    '<label for="eEnd">Finished (time)</label><input id="eEnd" type="time" value="' + v0(log.session_end) + '">' +
+    '<label for="eWind">Wind strength you had (kn)</label><input id="eWind" type="number" inputmode="decimal" min="0" max="80" value="' + v0(log.wind_obs) + '">' +
+    '<label for="eWave">Wave size in metres</label><input id="eWave" type="number" inputmode="decimal" min="0" max="15" step="0.1" value="' + v0(log.wave_obs) + '">' +
+    '<label for="eSail">Sail size (windsurf)</label><select id="eSail">' + O.opts(O.SAILS.includes(log.sail_size) || !log.sail_size ? O.SAILS : O.SAILS.concat([log.sail_size]), log.sail_size) + '</select>' +
+    '<label for="eBoard">Board size</label><select id="eBoard">' + O.opts(O.BOARDS.includes(log.board_size) || !log.board_size ? O.BOARDS : O.BOARDS.concat([log.board_size]), log.board_size) + '</select>' +
+    '<label for="eType">Board type</label><select id="eType">' + O.opts(O.TYPES.includes(log.board_type) || !log.board_type ? O.TYPES : O.TYPES.concat([log.board_type]), log.board_type) + '</select>' +
+    '<label for="eRate">Session rating</label><select id="eRate"><option value=""></option>' + [1, 2, 3, 4, 5].map(n => '<option value="' + n + '"' + (+log.rating === n ? ' selected' : '') + '>' + '👌🏼'.repeat(n) + '</option>').join('') + '</select>' +
+    (gps ? '' : '<label for="eTop">Top speed (kn, optional)</label><input id="eTop" type="number" inputmode="decimal" min="0" max="60" step="0.1" value="' + v0(log.top_speed_kn) + '">' +
+      '<label for="eDist">Distance (km, optional)</label><input id="eDist" type="number" inputmode="decimal" min="0" max="300" step="0.1" value="' + v0(log.distance_km) + '">') +
+    '<label for="eCom">Observations</label><textarea id="eCom" rows="4">' + v0(log.comments) + '</textarea>' +
+    '<div id="eMsg"></div><button class="btn" type="submit">Save changes</button> <a class="btn alt" href="#session-' + log.id + '">Cancel</a></form></div>';
+  el.querySelector('#eForm').onsubmit = async e => {
+    e.preventDefault();
+    const b = e.target.querySelector('button'), msg = el.querySelector('#eMsg'), val = k => { const x = el.querySelector('#' + k); return x ? x.value.trim() : undefined; };
+    const num = k => { const x = val(k); return x === undefined ? undefined : x === '' ? null : Number(x); };
+    const upd = { session_end: val('eEnd') || null, wind_obs: val('eWind') || null, wave_obs: val('eWave') || null, sail_size: val('eSail') || null, board_size: val('eBoard') || null,
+      board_type: val('eType') || null, rating: val('eRate') ? Number(val('eRate')) : null, comments: val('eCom') || null };
+    if (!gps) { const spot = app.spots.find(s => s.name === val('eSpot')) || sp; Object.assign(upd, { location: val('eSpot'), started_at: WW.localToUtc(val('eStart'), spot.tz), sport: val('eSport'), top_speed_kn: num('eTop'), distance_km: num('eDist') }); }
+    b.disabled = true; b.textContent = 'Saving…';
+    const { error } = await app.sb.from('session_logs').update(upd).eq('id', log.id);
+    if (error) { b.disabled = false; b.textContent = 'Save changes'; msg.innerHTML = '<p class="msg err">' + esc(error.message) + '</p>'; return; }
+    app.cache = {}; location.hash = '#session-' + log.id;
+  };
+};
 WW.viewWave = async function (app, el, key) {
   const { data: w } = await app.sb.from('waves').select('*').eq('wave_key', key).single();
   if (!w) { el.innerHTML = '<p class="msg err">Wave not found.</p>'; return; }

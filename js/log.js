@@ -6,6 +6,7 @@ const BOARDS = ['115L +', '112L', '110L', '105L', '100L', '98L', '94L', '90L', '
 const TYPES = ['Wave Board | Quad', 'Wave Board | Thruster', 'Wave Board | Old Skool Single', 'FSW | Quad', 'FSW | Thruster', 'Freestyle', 'Slalom', 'Speed Machine'];
 const SPORTS = ['Windsurf', 'SUP', 'Surf'];
 const opts = (list, sel) => '<option value=""></option>' + list.map(v => '<option' + (v === sel ? ' selected' : '') + '>' + esc(v) + '</option>').join('');
+WW.logOpts = { SAILS, BOARDS, TYPES, SPORTS, opts };
 
 WW.viewDay = async function (app, el, name) {
   const s = app.spots.find(x => x.name === name); if (!s) { el.innerHTML = '<p class="msg err">Spot not found.</p>'; return; }

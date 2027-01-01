@@ -159,7 +159,7 @@ async function render() {
   if (!app.loadedAt || Date.now() - app.loadedAt > 10 * 60e3) { view.innerHTML = '<p class="loading">Loading forecasts…</p>'; await loadCore(); }
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   const [k, ...rest] = h.split('-'), arg = rest.join('-');
-  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', king: 'kings', member: 'kings', day: 'today', log: 'today', upload: 'sessions' }[k] || k;
+  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', edit: 'sessions', king: 'kings', member: 'kings', day: 'today', log: 'today', upload: 'sessions' }[k] || k;
   tabs.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   titleEl.textContent = TITLES[tab] || 'WindWarrior';
   try {
@@ -168,6 +168,7 @@ async function render() {
     else if (k === 'spot') await viewSpot(arg);
     else if (k === 'day') await WW.viewDay(app, view, arg);
     else if (k === 'log') WW.viewLog(app, view, arg);
+    else if (k === 'edit') await WW.viewEditLog(app, view, arg);
     else if (k === 'upload') await WW.viewUpload(app, view);
     else if (k === 'sessions') await WW.viewSessions(app, view);
     else if (k === 'session') await WW.viewSession(app, view, arg);
