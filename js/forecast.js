@@ -127,7 +127,7 @@ WW.rateCerv = function (spot, F, M, d) {
     const mx = Math.max(L[h], L[h + 1], L[h + 2]), sw = S[h + 1];
     if (!best || st > best.stars || (st === best.stars && mx > best.kn))
       best = { stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx), swell: sw, swellDir: dir(SD[h + 1]), adj: rows[1].adj,
-        flat: rows.every(x => x.flat), note: [...new Set(rows.flatMap(x => x.why))].join(', '), local: c.gust ? 'gust' : 'mean' };
+        flat: rows.every(x => x.flat), note: (w => w.includes('flat') ? w.filter(x => x !== 'no swell') : w)([...new Set(rows.flatMap(x => x.why))]).join(', '), local: c.gust ? 'gust' : 'mean' };
   }
   return best || { stars: 0, from: null, to: null, dir: '', kn: 0 };
 };
@@ -279,9 +279,14 @@ WW.dayChart = function (spot, F, M, d, rating) {
   let s = svgOpen(W, H, WW.spotName(spot.name) + ' hourly wind, swell and tide');
   s += '<rect x="18" y="16" width="' + (sr * 13).toFixed(1) + '" height="170" fill="#EEF0F4"/><rect x="' + bx(ss).toFixed(1) + '" y="16" width="' + Math.max(0, bx(24) - bx(ss) - 2).toFixed(1) + '" height="170" fill="#EEF0F4"/>';
   [0, 10, 20, 30].forEach(k => { s += '<line x1="18" x2="332" y1="' + by(k) + '" y2="' + by(k) + '" stroke="#E4E6EA"/><text x="9" y="' + (by(k) + 3) + '" font-size="8" fill="#6B7480" text-anchor="middle">' + k + '</text>'; });
-  const Wd = F.hourly.wind_speed_10m.slice(o, o + 24), Dd = F.hourly.wind_direction_10m.slice(o, o + 24);
+  const ck = WW.cervKey(spot), gl = ck && CERV[ck].gust && F.hourly.wind_gusts_10m;              // Hang Over / Thirsty / Kooks: bars = local wind (forecast gust), as in Glide
+  const Wd = (gl ? F.hourly.wind_gusts_10m : F.hourly.wind_speed_10m).slice(o, o + 24), Dd = F.hourly.wind_direction_10m.slice(o, o + 24);
   // good / OK strip
-  Wd.forEach((k, h) => { const ds = dirScore(spot, Dd[h]); if (k >= 12 && ds >= 2 && h + 1 > sr && h < ss) s += '<rect x="' + (bx(h) - 1) + '" y="6" width="13" height="5" fill="' + (ds === 3 && k >= 15 ? '#3F9D4A' : '#E0A829') + '"/>'; });
+  Wd.forEach((k, h) => {
+    const ds = dirScore(spot, Dd[h]), ws = ck ? cervWind(ck, k) : (k >= 15 ? 2 : k >= 12 ? 1 : 0);
+    if (ws >= 1 && ds >= 2 && h + 1 > sr && h < ss) s += '<rect x="' + (bx(h) - 1) + '" y="6" width="13" height="5" fill="' + (ds === 3 && ws >= 2 ? '#3F9D4A' : '#E0A829') + '"/>';
+  });
+  if (gl) s += '<text x="22" y="26" font-size="7.5" fill="#6B7480">bars = local wind est. (forecast gust)</text>';
   if (M && M.hourly && M.hourly.swell_wave_height) {
     const sw = M.hourly.swell_wave_height.slice(o, o + 24);
     s += '<path d="M' + bx(0) + ' 186 ' + sw.map((m, h) => 'L' + (bx(h) + 5.5) + ' ' + sy(m || 0).toFixed(1)).join(' ') + ' L' + (bx(23) + 11) + ' 186 Z" fill="#A9D8F0" fill-opacity=".75"/>';
