@@ -67,5 +67,8 @@ select cron.schedule('ww-alerts', '25 * * * *', $$
     headers := '{"Content-Type":"application/json"}'::jsonb, body := '{}'::jsonb, timeout_milliseconds := 60000)
 $$);
 
+-- testing: send only to the admin until Kev has seen it (set only_to = null to go live)
+update public.alert_config set only_to = (select email from public.members where role = 'admin' and email ilike 'kev@%' limit 1) where id = 1;
+
 select (select count(*) from information_schema.tables where table_name in ('member_alerts','alert_sent','alert_config')) as tables,
        (select count(*) from cron.job where jobname = 'ww-alerts') as cron_job;
