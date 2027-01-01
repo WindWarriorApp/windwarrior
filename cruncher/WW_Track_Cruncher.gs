@@ -560,6 +560,11 @@ function sbKey() {
 function sb(method, path, body, prefer) {
   var opt = { method: method, muteHttpExceptions: true, headers: { apikey: sbKey() } };
   if (prefer) opt.headers.Prefer = prefer;
+  if (Array.isArray(body) && body.length > 1) {                                  // a bulk insert needs every row to have the same keys (PGRST102)
+    body = JSON.parse(JSON.stringify(body)); var keys = {};
+    body.forEach(function (o) { Object.keys(o).forEach(function (k) { keys[k] = 1; }); });
+    body.forEach(function (o) { Object.keys(keys).forEach(function (k) { if (!(k in o)) o[k] = null; }); });
+  }
   if (body !== undefined) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
   var r = UrlFetchApp.fetch(SB_URL + path, opt), code = r.getResponseCode(), txt = r.getContentText();
   if (code >= 300) throw new Error('Supabase ' + method + ' ' + path.split('?')[0] + ' ' + code + ': ' + txt.slice(0, 200));
