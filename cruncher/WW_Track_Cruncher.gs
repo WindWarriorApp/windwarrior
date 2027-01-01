@@ -17,7 +17,8 @@ var WW_SPOTS = [
   ['Green Head',  'West', -30.0578,  114.9526, 'Australia/Perth', { tide: 0.57, face: 270, outer: true }], // outer reef: waves ridden across the face / in, caught from slow (reefRides)
   ['Red Head',    'East', -33.01777, 151.71427,'Australia/Sydney', { tide: 1.01, face: 140, beach: BEACH }],
   ['Blacksmiths', 'East', -33.07923, 151.65819, 'Australia/Sydney', { tide: 1.01, face: 80, beach: BEACH }],
-  ['Toowoon Bay', 'East', -33.3605,  151.5005, 'Australia/Sydney', { tide: 0.93, face: 90, beach: BEACH }],
+  ['Toowoon Bay', 'East', -33.361097, 151.503331, 'Australia/Sydney', { tide: 0.93, face: 90, beach: BEACH }], // Kev 1 Jan 2027: on the reef at the point
+  ['Muddies',     'East', -31.969228, 152.595597, 'Australia/Sydney', { tide: 1.01, face: 128, beach: BEACH }], // Old Bar – Kev 1 Jan 2027
   ['16 Footers',  'East', -33.03080, 151.65055, 'Australia/Sydney', { water: 'lake' }],
   ['Valentine',   'East', -33.01120, 151.62827, 'Australia/Sydney', { water: 'lake' }],
   ['Croudace Bay','East', -32.98944, 151.63528, 'Australia/Sydney', { water: 'lake' }],
