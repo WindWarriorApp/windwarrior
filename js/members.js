@@ -123,8 +123,8 @@ WW.viewProfileEdit = async function (app, el, regionChips, signOut) {
   const spots = app.spots.map(s => s.name), home = new Set(me.home_spots || []), sports = new Set(me.sports || ['Windsurf']);
   const qRow = (x, i) => '<div class="qrow" data-i="' + i + '"><select class="qk">' + QUIVER_KINDS.map(([k, t]) => '<option value="' + k + '"' + (x.kind === k ? ' selected' : '') + '>' + t + '</option>').join('') +
     '</select><input class="qs" value="' + esc(x.size || '') + '" placeholder="e.g. 4.7 or 86" maxlength="20"><button type="button" class="btn alt small-btn qdel" aria-label="Remove">✕</button></div>';
-  el.innerHTML = '<div class="card"><div style="display:flex;align-items:center;gap:14px">' + '<span id="avBox">' + WW.avatarHTML(me, 72) + '</span>' +
-    '<div><h2 style="font-size:22px;margin:0">' + esc(me.name || '') + '</h2><p class="muted small" style="margin:2px 0 0">' + esc(app.user.email) + (me.role === 'admin' ? ' · admin' : '') + ' – your email is not shown to other members</p></div></div>' +
+  el.innerHTML = '<div class="card"><div class="who-row">' + '<span id="avBox" class="av-box">' + WW.avatarHTML(me, 72) + '</span>' +
+    '<div class="who-text"><h2 style="font-size:22px;margin:0">' + esc(me.name || '') + '</h2><p class="muted small" style="margin:2px 0 0">' + esc(app.user.email) + (me.role === 'admin' ? ' · admin' : '') + ' – your email is not shown to other members</p></div></div>' +
     '<label for="avFile">Avatar / photo</label><input id="avFile" type="file" accept="image/*"><div id="avMsg"></div>' +
     '<label for="pBlurb">About you (shown to members, 300 characters)</label><textarea id="pBlurb" rows="3" maxlength="300">' + esc(me.blurb || '') + '</textarea>' +
     '<label>Home breaks</label><div class="chips" id="pHome">' + spots.map(s => '<button type="button" class="chip' + (home.has(s) ? ' on' : '') + '" data-v="' + esc(s) + '">' + esc(WW.spotName(s)) + '</button>').join('') + '</div>' +
