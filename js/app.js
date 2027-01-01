@@ -159,7 +159,7 @@ async function render() {
   if (!app.loadedAt || Date.now() - app.loadedAt > 10 * 60e3) { view.innerHTML = '<p class="loading">Loading forecasts…</p>'; await loadCore(); }
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   const [k, ...rest] = h.split('-'), arg = rest.join('-');
-  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', edit: 'sessions', king: 'kings', member: 'kings', day: 'today', log: 'today', upload: 'sessions' }[k] || k;
+  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', edit: 'sessions', king: 'kings', member: 'kings', memberedit: 'kings', day: 'today', log: 'today', upload: 'sessions' }[k] || k;
   tabs.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   titleEl.textContent = TITLES[tab] || 'WindWarrior';
   try {
@@ -178,6 +178,7 @@ async function render() {
     else if (k === 'news') await viewNews();
     else if (k === 'profile') await viewProfile();
     else if (k === 'member') await WW.viewMember(app, view, arg);
+    else if (k === 'memberedit') await WW.viewMemberEdit(app, view, arg);
     else if (k === 'about') viewAbout();
     else viewHome();
   } catch (e) { console.error(e); view.innerHTML = '<p class="msg err">Something went wrong: ' + esc(e.message) + '</p>'; }

@@ -60,7 +60,7 @@ WW.viewMember = async function (app, el, id, opts) {
   h += '<div class="stats3"><div><span>Sessions</span><b>' + (logs.count || 0) + '</b></div><div><span>Waves</span><b>' + (waves.count || 0) + '</b></div><div><span>Crowns</span><b>' + myCrowns.length + '</b></div></div>';
   if (myCrowns.length) h += '<p class="small muted" style="margin-top:8px">👑 ' + esc(myCrowns.join(' · ')) + ' (this season)</p>';
   if (app.member && app.member.id === m.id) h += '<p style="margin-top:12px"><a class="btn alt" href="#profile">Edit my profile</a></p>';
-  else if (app.member && app.member.role === 'admin') h += '<div class="privbox"><b>Admin</b><label for="admAv">Set ' + esc(m.name) + '’s avatar</label><input id="admAv" type="file" accept="image/*"><div id="admMsg"></div></div>';
+  else if (app.member && app.member.role === 'admin') h += '<div class="privbox"><b>Admin</b><p style="margin:6px 0"><a class="btn alt" href="#memberedit-' + m.id + '">Edit ' + esc(m.name) + '’s profile</a></p><label for="admAv">Set ' + esc(m.name) + '’s avatar</label><input id="admAv" type="file" accept="image/*"><div id="admMsg"></div></div>';
   el.innerHTML = h + '</div>';
   const inp = el.querySelector('#admAv');
   if (inp) inp.onchange = async e => {
@@ -79,6 +79,34 @@ async function resizeAvatar(file) {
   g.drawImage(src, (src.width - s) / 2, (src.height - s) / 2, s, s, 0, 0, S, S);
   return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.86));
 }
+WW.viewMemberEdit = async function (app, el, id) {
+  if (!(app.member && app.member.role === 'admin')) { el.innerHTML = '<p class="msg err">Only an admin can edit other members’ profiles.</p>'; return; }
+  const M = await WW.loadMembers(app, true), m = M.byId[id];
+  if (!m) { el.innerHTML = '<p class="msg err">Member not found.</p>'; return; }
+  const q = Array.isArray(m.quiver) ? m.quiver : [], home = new Set(m.home_spots || []), sports = new Set(m.sports || ['Windsurf']);
+  const qRow = x => '<div class="qrow"><select class="qk">' + QUIVER_KINDS.map(([k, t]) => '<option value="' + k + '"' + (x.kind === k ? ' selected' : '') + '>' + t + '</option>').join('') +
+    '</select><input class="qs" value="' + esc(x.size || '') + '" placeholder="e.g. 4.7 or 86" maxlength="20"><button type="button" class="btn alt small-btn qdel" aria-label="Remove">✕</button></div>';
+  el.innerHTML = '<p><a href="#member-' + m.id + '">‹ ' + esc(m.name) + '’s profile</a></p><div class="card"><div style="display:flex;align-items:center;gap:14px">' + WW.avatarHTML(m, 56) +
+    '<div><h2 style="font-size:22px;margin:0">Edit ' + esc(m.name) + '</h2><p class="small muted" style="margin:2px 0 0">Admin edit – their private details (weight, lowest wind) and alerts stay with them.</p></div></div>' +
+    '<label for="aBlurb">About (shown to members, 300 characters)</label><textarea id="aBlurb" rows="3" maxlength="300">' + esc(m.blurb || '') + '</textarea>' +
+    '<label>Home breaks</label><div class="chips" id="aHome">' + app.spots.map(s => '<button type="button" class="chip' + (home.has(s.name) ? ' on' : '') + '" data-v="' + esc(s.name) + '">' + esc(WW.spotName(s.name)) + '</button>').join('') + '</div>' +
+    '<label>Sports</label><div class="chips" id="aSports">' + ['Windsurf', 'SUP', 'Surf'].map(x => '<button type="button" class="chip' + (sports.has(x) ? ' on' : '') + '" data-v="' + x + '">' + SPORT_LABEL[x] + '</button>').join('') + '</div>' +
+    '<label>Quiver</label><div id="aQuiver">' + q.map(qRow).join('') + '</div><button type="button" class="btn alt" id="aqAdd">+ Add gear</button>' +
+    '<div id="aMsg"></div><p style="margin-top:12px"><button class="btn" id="aSave">Save</button> <a class="btn alt" href="#member-' + m.id + '">Cancel</a></p></div>';
+  el.querySelectorAll('#aHome .chip, #aSports .chip').forEach(b => b.onclick = () => b.classList.toggle('on'));
+  const box = el.querySelector('#aQuiver'), bind = () => box.querySelectorAll('.qdel').forEach(b => b.onclick = () => b.closest('.qrow').remove()); bind();
+  el.querySelector('#aqAdd').onclick = () => { box.insertAdjacentHTML('beforeend', qRow({ kind: 'sail' })); bind(); };
+  el.querySelector('#aSave').onclick = async () => {
+    const b = el.querySelector('#aSave'), msg = el.querySelector('#aMsg'); b.disabled = true;
+    const upd = { blurb: el.querySelector('#aBlurb').value.trim() || null, home_spots: [...el.querySelectorAll('#aHome .chip.on')].map(x => x.dataset.v),
+      sports: [...el.querySelectorAll('#aSports .chip.on')].map(x => x.dataset.v),
+      quiver: [...box.querySelectorAll('.qrow')].map(r => ({ kind: r.querySelector('.qk').value, size: r.querySelector('.qs').value.trim() })).filter(x => x.size) };
+    const { data, error } = await app.sb.from('members').update(upd).eq('id', m.id).select('id');
+    b.disabled = false;
+    if (error || !data || !data.length) { msg.innerHTML = '<p class="msg err">' + esc(error ? error.message : 'Not saved – no permission') + '</p>'; return; }
+    await WW.loadMembers(app, true); location.hash = '#member-' + m.id;
+  };
+};
 async function setAvatar(app, m, file) {
   const blob = await resizeAvatar(file), path = m.id + '/avatar-' + Date.now() + '.jpg';
   const up = await app.sb.storage.from('avatars').upload(path, blob, { contentType: 'image/jpeg' }); if (up.error) throw up.error;
