@@ -21,7 +21,9 @@ WW.alertMatch = function (a, spot, F, M, d) {
   const o = d * 24, H = F.hourly, MH = M && M.hourly, gust = WW.alertLocal(spot) === 'gust';
   const need = Math.max(1, a.min_hours || 2), [sr, ss] = WW.sun(F, d);
   const W = (gust && H.wind_gusts_10m ? H.wind_gusts_10m : H.wind_speed_10m), D = H.wind_direction_10m;
-  const needSwell = a.swell_min != null || a.period_min != null;
+  // swell / period only apply to ocean breaks – lakes, the river and Thirsty's flat water never get swell (Kev 1 Jan 2027)
+  const flatWater = spot && (spot.kind === 'Lake' || spot.kind === 'River' || (spot.options && (spot.options.flat || spot.options.water)));
+  const needSwell = !flatWater && (a.swell_min != null || a.period_min != null);
   const ok = i => {
     const h = i - o, w = W[i];
     if (!(h + 1 > sr && h < ss) || w == null) return false;
