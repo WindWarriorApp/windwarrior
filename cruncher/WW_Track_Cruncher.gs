@@ -432,7 +432,7 @@ function crunch(trk, opts) {
   var typeKnown = !!(trk.type || trk.sportCode != null);
   var sport = sportOf(trk, opts.sport);
   var sail = typeKnown ? isSailType(trk.type, trk.sportCode) : null;
-  if (opts.sport === 'SUP' || opts.sport === 'Surf') sail = true;                                // rider said so – paddle speeds won't pass the 12 kn check
+  if (sport === 'SUP' || sport === 'Surf') sail = true;   // rider chose it, or watch / Strava / file name says SUP or surf – paddle speeds won't pass the 12 kn check
   // Many watches record sailing under the wrong profile (e.g. "Run", sport 1). Don't trust that alone:
   if (sail === false && trk.hint && SAIL_HINT_RE.test(trk.hint)) sail = true;                 // file / activity title says windsurf, kite, sail, foil…
   if (sail === false && (trk.sportCode === 0 || trk.sportCode === 1) && a.best10 >= 12) sail = null; // "run"/generic at 12+ kn for 10 s is not running – decide by spot
