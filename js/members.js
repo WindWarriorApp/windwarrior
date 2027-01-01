@@ -41,7 +41,8 @@ WW.avatarHTML = function (m, size, gold) {
 };
 
 // ---------- public profile ----------
-WW.viewMember = async function (app, el, id) {
+WW.viewMember = async function (app, el, id, opts) {
+  opts = opts || {};
   const M = await WW.loadMembers(app), m = M.byId[id];
   if (!m) { el.innerHTML = '<p class="msg err">Member not found.</p>'; return; }
   const [logs, waves, crowns] = await Promise.all([
@@ -50,7 +51,7 @@ WW.viewMember = async function (app, el, id) {
     WW.kingsCrowns ? WW.kingsCrowns(app) : {}
   ]);
   const myCrowns = (crowns[(m.name || '').trim().toLowerCase()] || []);
-  let h = '<p><a href="javascript:history.back()">‹ Back</a></p><div class="card"><div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">' + WW.avatarHTML(m, 72, myCrowns.length > 0) +
+  let h = (opts.embed ? '<h3 class="day-head">RIDER</h3>' : '<p><a href="javascript:history.back()">‹ Back</a></p>') + '<div class="card"><div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">' + WW.avatarHTML(m, 72, myCrowns.length > 0) +
     '<div><h2 style="font-size:22px;margin:0">' + esc(m.name || '') + '</h2><div class="small muted">' +
     esc([(m.home_spots || []).length ? 'Home break: ' + m.home_spots.map(WW.spotName).join(', ') : '', (m.sports || []).map(s => SPORT_LABEL[s] || s).join(' + ')].filter(Boolean).join(' · ')) + '</div></div></div>';
   if (m.blurb) h += '<p style="white-space:pre-line">' + esc(m.blurb) + '</p>';

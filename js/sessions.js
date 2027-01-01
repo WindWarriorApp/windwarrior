@@ -138,10 +138,18 @@ WW.viewWave = async function (app, el, key) {
   const { data: w } = await app.sb.from('waves').select('*').eq('wave_key', key).single();
   if (!w) { el.innerHTML = '<p class="msg err">Wave not found.</p>'; return; }
   const { data: all } = await app.sb.from('waves').select('*').eq('session_group', w.session_group).eq('member_email', w.member_email).order('wave_no');
-  const { data: ts } = await app.sb.from('track_sessions').select('track_polyline,spot').eq('session_group', w.session_group).eq('member_email', w.member_email).limit(1);
-  const map = WW.mapFor(w.spot, app.maps);
+  const { data: ts } = await app.sb.from('track_sessions').select('track_polyline,spot,conditions,start_local,end_local,minutes,waves').eq('session_group', w.session_group).eq('member_email', w.member_email).limit(1);
+  const t = ts && ts[0], map = WW.mapFor(w.spot, app.maps);
   el.innerHTML = '<p><a href="javascript:history.back()">‹ Back</a></p><div class="card"><h2 style="font-size:22px">#' + w.wave_no + ' · ' + esc(WW.spotFull(w.break || w.spot)) + '</h2><div class="muted">' + esc(w.rider_name) + ' · ' + WW.dmyIso(w.wave_date) + ' · ' + String(w.start_local || '').slice(11, 16) + '</div>' +
-    '<div class="map-wrap" style="margin-top:12px">' + WW.sessionMap(ts && ts[0], all || [w], map, w) + '</div>' +
-    '<div class="nums">' + [[r(w.secs) + ' s', 'Ride'], [r(w.metres) + ' m', 'Distance'], [f1(w.avg_kn) + ' kn', 'Average'], [f1(w.top_kn) + ' kn', 'Top'], [w.turns || 0, 'Turns']].map(([v, l]) => '<div class="num"><b>' + v + '</b><span>' + l + '</span></div>').join('') + '</div></div>';
+    (t && t.conditions ? '<p class="small" style="margin:8px 0 0;color:#3A4654">🌬️ ' + esc(t.conditions) + '</p>' : '') +
+    '<div class="map-wrap" style="margin-top:12px">' + WW.sessionMap(t, all || [w], map, w) + '</div>' +
+    '<div class="nums">' + [[r(w.secs) + ' s', 'Ride'], [r(w.metres) + ' m', 'Distance'], [f1(w.avg_kn) + ' kn', 'Average'], [f1(w.top_kn) + ' kn', 'Top'], [w.turns || 0, 'Turns']].map(([v, l]) => '<div class="num"><b>' + v + '</b><span>' + l + '</span></div>').join('') + '</div>' +
+    (t ? '<p class="small muted" style="margin:10px 0 0">Session: ' + esc(String(t.start_local || '').slice(11, 16) + (t.end_local ? '–' + String(t.end_local).slice(11, 16) : '')) + (t.minutes ? ' · ' + t.minutes + ' min' : '') + (t.waves ? ' · ' + t.waves + ' waves' : '') + '</p>' : '') +
+    '</div><div id="waveRider"></div>';
+  // the rider's profile card under the wave (Kev, 1 Jan 2027)
+  if (WW.loadMembers && WW.viewMember) {
+    await WW.loadMembers(app); const m = WW.memberByName(app, w.rider_name);
+    if (m) await WW.viewMember(app, el.querySelector('#waveRider'), m.id, { embed: true });
+  }
 };
 })();
