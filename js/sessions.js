@@ -108,7 +108,7 @@ WW.viewSession = async function (app, el, id) {
     if (mine && pics.length < 3) h += '<label for="addPics" class="small">Add photos (up to ' + (3 - pics.length) + ' more)</label><input id="addPics" type="file" accept="image/*" multiple><div id="picMsg"></div>';
   }
   h += '</div>';
-  if (waves.length) h += '<h3 class="day-head">WAVES</h3><div class="list">' + waves.map(w => '<a class="item" href="#wave-' + encodeURIComponent(w.wave_key) + '"><span class="place"><span class="m" style="background:' + WW.WAVE_COLOURS[(w.wave_no - 1) % 10] + ';color:#fff">' + w.wave_no + '</span></span><div class="main"><div class="t">#' + w.wave_no + ' · ' + esc(w.break || w.spot) + '</div><div class="d">' + r(w.secs) + ' s · ' + r(w.metres) + ' m · ' + f1(w.avg_kn) + ' kn avg · ' + (w.turns || 0) + ' turns</div></div></a>').join('') + '</div>';
+  if (waves.length) h += '<h3 class="day-head">WAVES</h3><div class="list">' + waves.map(w => '<a class="item" href="#wave-' + encodeURIComponent(w.wave_key) + '"><span class="place"><span class="m" style="background:' + WW.WAVE_COLOURS[(w.wave_no - 1) % 10] + ';color:#fff">' + w.wave_no + '</span></span><div class="main"><div class="t">#' + w.wave_no + ' · ' + esc(WW.spotName(w.break || w.spot)) + '</div><div class="d">' + r(w.secs) + ' s · ' + r(w.metres) + ' m · ' + f1(w.avg_kn) + ' kn avg · ' + (w.turns || 0) + ' turns</div></div></a>').join('') + '</div>';
   if (t && t.spot === 'Thirsty Point' && (t.best_500m_kn || t.gybes_made)) {
     h += '<div class="card"><h3>Speed &amp; gybes</h3><div class="nums">' + [[f1(t.best_500m_kn), 'Best 500 m (kn)'], [f1(t.best_nm_kn), 'Nautical mile (kn)'], [f1(t.best_hour_kn), 'Best hour (kn)'], [f1(t.alpha_500_kn), 'Alpha 500 (kn)'], [t.gybes_made || 0, 'Gybes made'], [t.gybes_dropped || 0, 'Gybes dropped'], [t.gybe_streak || 0, 'Clean-gybe streak'], [r(t.longest_run_m) + ' m', 'Longest run']]
       .map(([v, l]) => '<div class="num"><b>' + v + '</b><span>' + l + '</span></div>').join('') + '</div></div>';
@@ -137,7 +137,7 @@ WW.viewWave = async function (app, el, key) {
   const { data: all } = await app.sb.from('waves').select('*').eq('session_group', w.session_group).eq('member_email', w.member_email).order('wave_no');
   const { data: ts } = await app.sb.from('track_sessions').select('track_polyline,spot').eq('session_group', w.session_group).eq('member_email', w.member_email).limit(1);
   const map = WW.mapFor(w.spot, app.maps);
-  el.innerHTML = '<p><a href="javascript:history.back()">‹ Back</a></p><div class="card"><h2 style="font-size:22px">#' + w.wave_no + ' · ' + esc(w.break || w.spot) + '</h2><div class="muted">' + esc(w.rider_name) + ' · ' + WW.dmyIso(w.wave_date) + ' · ' + String(w.start_local || '').slice(11, 16) + '</div>' +
+  el.innerHTML = '<p><a href="javascript:history.back()">‹ Back</a></p><div class="card"><h2 style="font-size:22px">#' + w.wave_no + ' · ' + esc(WW.spotName(w.break || w.spot)) + '</h2><div class="muted">' + esc(w.rider_name) + ' · ' + WW.dmyIso(w.wave_date) + ' · ' + String(w.start_local || '').slice(11, 16) + '</div>' +
     '<div class="map-wrap" style="margin-top:12px">' + WW.sessionMap(ts && ts[0], all || [w], map, w) + '</div>' +
     '<div class="nums">' + [[r(w.secs) + ' s', 'Ride'], [r(w.metres) + ' m', 'Distance'], [f1(w.avg_kn) + ' kn', 'Average'], [f1(w.top_kn) + ' kn', 'Top'], [w.turns || 0, 'Turns']].map(([v, l]) => '<div class="num"><b>' + v + '</b><span>' + l + '</span></div>').join('') + '</div></div>';
 };

@@ -12,7 +12,8 @@ var WW_SPOTS = [
   ['Looney Tunes','West', -30.60272, 115.09796, 'Australia/Perth', { tide: 0.57, face: 270, side: -1 }], // take-off zone (15 rides) – fickle
   ['Thirsty Point','West',-30.50973, 115.05866, 'Australia/Perth', { tide: 0.57, flat: true }], // flat water off the point – no wave counting; speed / gybe stats
   ['Kooks',       'West', -30.52017, 115.04373, 'Australia/Perth', { tide: 0.57, face: 270, pocket: 0.6, outer: true }], // offshore reef reached from Thirsty: own 600 m zone, one wave there makes it a part of the session; outer-reef wave rule
-  ['Wedge',       'West', -30.8285,  115.1883, 'Australia/Perth', { tide: 0.57, face: 270 }],
+  ['Wedge',       'West', -30.796106, 115.189172, 'Australia/Perth', { tide: 0.57, face: 260 }], // Back Beach (Wedge) – Kev's pin 1 Jan 2027
+  ['Wedge Island', 'West', -30.823772, 115.193886, 'Australia/Perth', { tide: 0.57, face: 190 }], // Wedge Island take-off, bay E of the point, faces ~S
   ['Green Head',  'West', -30.0578,  114.9526, 'Australia/Perth', { tide: 0.57, face: 270, outer: true }], // outer reef: waves ridden across the face / in, caught from slow (reefRides)
   ['Red Head',    'East', -33.01777, 151.71427,'Australia/Sydney', { tide: 1.01, face: 140, beach: BEACH }],
   ['Blacksmiths', 'East', -33.07923, 151.65819, 'Australia/Sydney', { tide: 1.01, face: 80, beach: BEACH }],
