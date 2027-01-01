@@ -11,7 +11,7 @@ WW.viewDay = async function (app, el, name) {
   const s = app.spots.find(x => x.name === name); if (!s) { el.innerHTML = '<p class="msg err">Spot not found.</p>'; return; }
   const F = (app.fc[s.name + '|wind'] || {}).data, M = (app.fc[s.name + '|marine'] || {}).data;
   if (!F) { el.innerHTML = '<p class="msg">No forecast yet for this spot.</p>'; return; }
-  const rt = WW.rate(s, F, 0, M) || {}, nm = WW.spotName(s.name), [sr, ss] = WW.sun(F, 0), off = Number(s.tide_offset) || 0;
+  const rt = WW.rate(s, F, 0, M) || {}, nm = WW.spotFull(s.name), [sr, ss] = WW.sun(F, 0), off = Number(s.tide_offset) || 0;
   let h = '<p><a href="#today">‹ Today</a></p><div class="card"><h2 style="font-size:26px">' + esc(nm) + '</h2><div class="muted">' + esc(WW.dayLabel(WW.days(F)[0] || '')) + ' · detailed forecast</div>' +
     '<div class="rating" style="margin-top:4px">' + WW.hands(rt.stars) + ' <span class="small muted">' + rt.stars + ' / 5' + ' · best ' + WW.rtLine(rt) + '</span></div>' +
     WW.legend + WW.dayChart(s, F, M, 0, rt) + '</div>' + (s.region === 'Cervantes' && s.kind === 'Ocean' ? WW.buoyStrip(app.fc) : '');
@@ -40,7 +40,7 @@ WW.viewDay = async function (app, el, name) {
 WW.viewLog = function (app, el, name) {
   const s = app.spots.find(x => x.name === name) || { name, tz: 'Australia/Perth' };
   const p = WW.localParts(Date.now(), s.tz), nowLocal = p.y + '-' + p.m + '-' + p.d + 'T' + p.H + ':' + p.M;
-  el.innerHTML = '<p><a href="#day-' + encodeURIComponent(name) + '">‹ ' + esc(WW.spotName(name)) + '</a></p><div class="card"><h2 style="font-size:22px">Log a session · ' + esc(WW.spotName(name)) + '</h2>' +
+  el.innerHTML = '<p><a href="#day-' + encodeURIComponent(name) + '">‹ ' + esc(WW.spotFull(name)) + '</a></p><div class="card"><h2 style="font-size:22px">Log a session · ' + esc(WW.spotFull(name)) + '</h2>' +
     '<form class="form" id="logForm" style="margin-top:10px">' +
     '<label for="lStart">Started (' + esc(s.tz.split('/')[1]) + ' time)</label><input id="lStart" type="datetime-local" value="' + nowLocal + '" required>' +
     '<label for="lSport">Sport</label><select id="lSport">' + SPORTS.map(v => '<option' + (v === app.pref('lastSport', 'Windsurf') ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>' +

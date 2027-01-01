@@ -51,6 +51,7 @@ async function load(app) {
 
 // Windsurf / SUP / Surf each get their own boards (speed boards are windsurf only)
 const SPORT_LABEL = { Windsurf: 'Sail', SUP: 'SUP', Surf: 'Surf' };
+const titleOf = (b, sp) => (b.titles && b.titles[sp]) || b.title;
 const sportsOf = b => (b.sports && b.sports.length ? b.sports : ['Windsurf']);
 const sportChips = (sp, list) => '<div class="chips" role="group" aria-label="Sport">' + (list || ['Windsurf', 'SUP', 'Surf']).map(k => '<button class="chip' + (sp === k ? ' on' : '') + '" data-pref="kingSport" data-val="' + k + '">' + SPORT_LABEL[k] + '</button>').join('') + '</div>';
 const bySport = (rows, sp) => rows.filter(x => (x.sport || 'Windsurf') === sp);
@@ -60,7 +61,7 @@ WW.viewKings = async function (app, el) {
   let h = '<div class="kings-hero"><h2>Kings of the breaks</h2><p>King points: every wave scores 5 + 1 per 10 m + 5 per turn. A session counts its best 3 waves. Season runs September to April.</p></div>' + sportChips(sp);
   h += boards.map(b => {
     const { lead } = compute(b, W, S, 'all');
-    return '<a class="k-item" href="#king-' + encodeURIComponent(b.name) + '"><div class="t">' + esc(b.title) + '</div><div class="d">' + esc(WW.spotName(b.name)) + (b.region ? ' · ' + esc(b.region) : '') + '</div><div class="lead">' + esc(lead || 'Open – no sessions yet') + '</div></a>';
+    return '<a class="k-item" href="#king-' + encodeURIComponent(b.name) + '"><div class="t">' + esc(titleOf(b, sp)) + '</div><div class="d">' + esc(WW.spotName(b.name)) + ' · ' + esc(WW.spotArea(b.name, b.region)) + '</div><div class="lead">' + esc(lead || 'Open – no sessions yet') + '</div></a>';
   }).join('');
   el.innerHTML = h;
 };
@@ -71,7 +72,7 @@ WW.viewKing = async function (app, el, name) {
   const b = boards.find(x => x.name === name); if (!b) { el.innerHTML = '<p class="msg err">Board not found.</p>'; return; }
   const p = app.pref('kingPeriod', 'season'), { out } = compute(b, W, S, p);
   const medal = i => '<span class="m' + (i === 1 ? ' s' : i === 2 ? ' b' : i > 2 ? ' o' : '') + '">' + (i + 1) + '</span>';
-  let h = '<p><a href="#kings">‹ Kings</a></p><div class="kings-hero"><div class="small" style="letter-spacing:.1em;text-transform:uppercase;color:#9DB4C4">' + esc(WW.spotName(b.name)) + '</div><h2>' + esc(b.title) + (sp !== 'Windsurf' ? ' · ' + SPORT_LABEL[sp] : '') + '</h2></div>' + (ok.length > 1 ? sportChips(sp, ok) : '');
+  let h = '<p><a href="#kings">‹ Kings</a></p><div class="kings-hero"><div class="small" style="letter-spacing:.1em;text-transform:uppercase;color:#9DB4C4">' + esc(WW.spotFull(b.name)) + '</div><h2>' + esc(titleOf(b, sp)) + (sp !== 'Windsurf' ? ' · ' + SPORT_LABEL[sp] : '') + '</h2></div>' + (ok.length > 1 ? sportChips(sp, ok) : '');
   h += '<div class="chips" role="group" aria-label="Period">' + [['season', 'This season'], ['month', 'This month'], ['all', 'All-time']].map(([k, t]) => '<button class="chip' + (p === k ? ' on' : '') + '" data-pref="kingPeriod" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
   h += '<p class="small muted" style="margin:-6px 0 12px">' + esc(period(p).label) + '</p>';
   h += out.map(([t, rows]) => '<div class="board"><h3>' + t + '</h3>' + (rows.length ? rows.map((x, i) => '<div class="place">' + medal(i) + '<div class="w"><b>' + esc(x.who) + '</b><div class="small muted">' + esc(x.txt) + ' · ' + WW.dmyIso(x.d) + '</div></div></div>').join('') : '') +

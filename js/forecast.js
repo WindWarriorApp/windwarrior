@@ -12,8 +12,12 @@ const LIVE = {
   '16 Footers': ["Mark's Point", 1.0], 'Valentine': ["Mark's Point", 1.0], 'Croudace Bay': ["Mark's Point", 1.0],
   'Pinnaroo': ['Swanbourne', 1.0], 'Seal Island': ['Swanbourne', 1.0], 'Mettams': ['Swanbourne', 1.0], 'Dutch Inn': ['Swanbourne', 1.0], 'Swan River': ['Swanbourne', 0.9]
 };
-const DISPLAY = { 'Dutch Inn': 'Dutchies', 'Pinnaroo': 'Pinnaroo Point', 'Green Head': 'Centre Break (Green Head)', 'Wedge': 'Back Beach (Wedge)', 'Wedge Island': 'Wedge Island (Wedge)' };
+const DISPLAY = { 'Dutch Inn': 'Dutchies', 'Pinnaroo': 'Pinnaroo Point', 'Green Head': 'Centre Break', 'Wedge': 'Back Beach', 'Wedge Island': 'Wedge Island' };
 WW.spotName = n => DISPLAY[n] || n;
+// Break name + its location (Kev 1 Jan 2027): Centre Break · Green Head, Back Beach · Wedge, Wedge Island · Wedge
+const AREA = { 'Green Head': 'Green Head', 'Wedge': 'Wedge', 'Wedge Island': 'Wedge' };
+WW.spotArea = (n, region) => AREA[n] || region || '';
+WW.spotFull = n => AREA[n] ? WW.spotName(n) + ' · ' + AREA[n] : WW.spotName(n);
 
 // ---------- Predictor rating ----------
 // Direction score 0–3 (0 = no go) and wind score 0–3; stars = best 3 daylight hours, 0–5 in halves.

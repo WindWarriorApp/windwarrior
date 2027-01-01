@@ -7,6 +7,7 @@ const REGIONS = ['Cervantes', 'Newcastle', 'Perth'];
 const REGION_LABEL = { Cervantes: 'Cervantes', Newcastle: 'Newcastle', Perth: 'Perth Metro' };
 const OLD_REGION = { West: 'Cervantes', East: 'Newcastle' };
 
+const AREA_OR = s => WW.spotArea(s.name, REGION_LABEL[s.region] || s.region);
 const app = window.WWApp = {
   sb, user: null, member: null, spots: [], maps: [], fc: {}, cache: {},
   pref(k, d) { try { return localStorage.getItem('ww_' + k) || d; } catch (e) { return d; } },
@@ -40,7 +41,7 @@ function spotCard(s, d) {
   const rt = WW.rate(s, f, d, m) || {}, L = d === 0 ? WW.live(s, app.fc) : null, nm = WW.spotName(s.name);
   let h = '<article class="card"><div class="spot-head"><img src="assets/logo-sm.png" alt=""><div>';
   if (L) h += '<div class="est">EST. ' + WW.r(L.kn) + ' KN ' + WW.dir(L.deg) + (L.gust != null ? ' · ' + WW.r(L.gust) + ' GUST' : '') + ' (' + WW.ampm(L.h).toUpperCase() + ')</div>';
-  h += '<h2 class="spot-name">' + esc(nm) + '</h2><div class="small muted">' + esc(REGION_LABEL[s.region] || s.region) + (s.kind && s.kind !== 'Ocean' ? ' · ' + esc(s.kind.toLowerCase()) : '') + '</div>';
+  h += '<h2 class="spot-name">' + esc(nm) + '</h2><div class="small muted">' + esc(AREA_OR(s)) + (s.kind && s.kind !== 'Ocean' ? ' · ' + esc(s.kind.toLowerCase()) : '') + '</div>';
   h += '<div class="rating" aria-label="Predictor rating ' + rt.stars + ' out of 5">' + WW.hands(rt.stars) + '</div></div></div>';
   if (L) {
     const fcNow = f.hourly.wind_speed_10m[Math.floor(L.h)];
@@ -74,7 +75,7 @@ function viewWeek() {
     rated.sort((a, b) => b.rt.stars - a.rt.stars || (b.rt.kn || 0) - (a.rt.kn || 0));
     h += '<h3 class="day-head">' + esc(WW.dayLabel(day)) + (d === 0 ? ' · TODAY' : '') + '</h3><div class="list">' + rated.map(({ s, rt, dw }, i) => dw ?
       '<a class="item" href="#spot-' + encodeURIComponent('Hang Over') + '"><div class="main"><div class="t">' + (i === 0 ? '🏆 ' : '') + 'Down Winder (Hang Over → Thirsty)</div><div class="d">' + esc(dw.why + ' · ' + dw.dir) + '</div></div><div class="rating" style="font-size:15px;text-align:right">' + WW.hands(dw.stars) + '<div class="small muted">' + dw.from + '–' + dw.to + 'h</div></div></a>' :
-      '<a class="item" href="#spot-' + encodeURIComponent(s.name) + '"><div class="main"><div class="t">' + (i === 0 && rt.stars > 0 ? '🏆 ' : '') + esc(WW.spotName(s.name)) + '</div><div class="d">' + esc(WW.peak(F(s.name), Mr(s.name), d)) + '</div></div><div class="rating" style="font-size:15px;text-align:right">' + WW.hands(rt.stars) + '<div class="small muted">' + (rt.from != null ? rt.from + '–' + rt.to + 'h' : '') + '</div></div></a>').join('') + '</div>';
+      '<a class="item" href="#spot-' + encodeURIComponent(s.name) + '"><div class="main"><div class="t">' + (i === 0 && rt.stars > 0 ? '🏆 ' : '') + esc(WW.spotFull(s.name)) + '</div><div class="d">' + esc(WW.peak(F(s.name), Mr(s.name), d)) + '</div></div><div class="rating" style="font-size:15px;text-align:right">' + WW.hands(rt.stars) + '<div class="small muted">' + (rt.from != null ? rt.from + '–' + rt.to + 'h' : '') + '</div></div></a>').join('') + '</div>';
   });
   view.innerHTML = h;
 }
@@ -82,7 +83,7 @@ function viewWeek() {
 async function viewSpot(name) {
   const s = app.spots.find(x => x.name === name); if (!s) { view.innerHTML = '<p class="msg err">Spot not found.</p>'; return; }
   const f = F(s.name), m = Mr(s.name);
-  let h = '<p><a href="#week">‹ 7 Day</a></p><h2 style="font-size:26px;margin:0 0 4px">' + esc(WW.spotName(s.name)) + '</h2><p class="muted" style="margin:0 0 12px">7 day outlook</p>';
+  let h = '<p><a href="#week">‹ 7 Day</a></p><h2 style="font-size:26px;margin:0 0 4px">' + esc(WW.spotFull(s.name)) + '</h2><p class="muted" style="margin:0 0 12px">7 day outlook</p>';
   const { data: g } = await sb.from('location_guides').select('*').eq('spot', s.name).maybeSingle();
   if (g) h += '<div class="card">' + [['What it does', g.what_it_does], ['What it needs', g.what_it_needs], ['What to bring', g.what_to_bring]].filter(x => x[1]).map(([a, b]) => '<h3 style="font-size:13px;color:var(--mut);margin:8px 0 2px">' + a.toUpperCase() + '</h3><p style="margin:0">' + esc(b) + '</p>').join('') + '</div>';
   if (s.rules_notes) h += '<p class="small muted">' + esc(s.rules_notes) + '</p>';
@@ -101,7 +102,7 @@ function viewHome() {
     '<div class="brand"><img src="assets/logo-sm.png" alt="WindWarrior logo"><div><div class="app-name">WindWarrior</div><div class="app-sub">Forecast Tracker</div></div></div>' +
     '<div class="blurb"><b style="color:#fff">G’day ' + esc((app.member && app.member.name) || '') + ',</b> Welcome to the new look WindWarrior App, a purpose built members only Forecasts and Conditions Predictor that now features live wind, your GPS sessions and Leaderboard for every break.</div></div>';
   h += regionChips();
-  if (best) h += '<a class="item" href="#today"><div class="main"><div class="t">Best today: ' + esc(WW.spotName(best.s.name)) + '</div><div class="d">' + esc(WW.peak(F(best.s.name), Mr(best.s.name), 0)) + '</div></div><div class="rating">' + WW.hands(best.rt.stars) + '</div></a>';
+  if (best) h += '<a class="item" href="#today"><div class="main"><div class="t">Best today: ' + esc(WW.spotFull(best.s.name)) + '</div><div class="d">' + esc(WW.peak(F(best.s.name), Mr(best.s.name), 0)) + '</div></div><div class="rating">' + WW.hands(best.rt.stars) + '</div></a>';
   h += '<div class="list" style="margin-top:8px">' + [['#today', "Today's forecasts", 'Live wind, Predictor rating and guides for every spot'], ['#week', '7 day outlook', 'The best spot each day'], ['#sessions', 'Sessions', 'Your sessions and the crew’s, with GPS wave maps'], ['#kings', 'Kings', 'Leaderboards for every break']]
     .map(([u, t, d]) => '<a class="item" href="' + u + '"><div class="main"><div class="t">' + t + '</div><div class="d">' + d + '</div></div><span aria-hidden="true">›</span></a>').join('') + '</div>';
   view.innerHTML = h;
