@@ -72,7 +72,7 @@ function viewWeek() {
     const rated = list.map(s => ({ s, rt: WW.rate(s, F(s.name), d, Mr(s.name)) || { stars: 0 } }));
     const dw = r === 'Cervantes' ? WW.downWinder(app.spots, app.fc, d) : null;
     if (dw) rated.push({ dw, s: { name: 'Hang Over' }, rt: Object.assign({}, dw, { stars: dw.stars - 0.01 }) });   // ties go to the spot
-    rated.sort((a, b) => b.rt.stars - a.rt.stars || (b.rt.kn || 0) - (a.rt.kn || 0));
+    rated.sort((a, b) => a.dw || b.dw ? (b.rt.stars - a.rt.stars || (b.rt.kn || 0) - (a.rt.kn || 0)) : WW.pickCmp(a, b));
     h += '<h3 class="day-head">' + esc(WW.dayLabel(day)) + (d === 0 ? ' · TODAY' : '') + '</h3><div class="list">' + rated.map(({ s, rt, dw }, i) => dw ?
       '<a class="item" href="#spot-' + encodeURIComponent('Hang Over') + '"><div class="main"><div class="t">' + (i === 0 ? '🏆 ' : '') + 'Down Winder (Hang Over → Thirsty)</div><div class="d">' + esc(dw.why + ' · ' + dw.dir) + '</div></div><div class="rating" style="font-size:15px;text-align:right">' + WW.hands(dw.stars) + '<div class="small muted">' + dw.from + '–' + dw.to + 'h</div></div></a>' :
       '<a class="item" href="#spot-' + encodeURIComponent(s.name) + '"><div class="main"><div class="t">' + (i === 0 && rt.stars > 0 ? '🏆 ' : '') + esc(WW.spotFull(s.name)) + '</div><div class="d">' + esc(WW.peak(F(s.name), Mr(s.name), d, s)) + '</div></div><div class="rating" style="font-size:15px;text-align:right">' + WW.hands(rt.stars) + '<div class="small muted">' + (rt.from != null ? rt.from + '–' + rt.to + 'h' : '') + '</div></div></a>').join('') + '</div>';
@@ -97,7 +97,7 @@ async function viewSpot(name) {
 }
 
 function viewHome() {
-  const r = app.region(), best = app.spots.filter(s => s.region === r && F(s.name)).map(s => ({ s, rt: WW.rate(s, F(s.name), 0, Mr(s.name)) || { stars: 0 } })).sort((a, b) => b.rt.stars - a.rt.stars)[0];
+  const r = app.region(), best = app.spots.filter(s => s.region === r && F(s.name)).map(s => ({ s, rt: WW.rate(s, F(s.name), 0, Mr(s.name)) || { stars: 0 } })).sort(WW.pickCmp)[0];
   let h = '<div class="home-hero"><img src="assets/crew.png" alt="WindWarrior crew on the water at Green Head">' +
     '<div class="brand"><img src="assets/logo-sm.png" alt="WindWarrior logo"><div><div class="app-name">WindWarrior</div><div class="app-sub">Forecast Tracker</div></div></div>' +
     '<div class="blurb"><b style="color:#fff">G’day ' + esc((app.member && app.member.name) || '') + ',</b> Welcome to the new look WindWarrior App, a purpose built members only Forecasts and Conditions Predictor that now features live wind, your GPS sessions and Leaderboard for every break.</div></div>';

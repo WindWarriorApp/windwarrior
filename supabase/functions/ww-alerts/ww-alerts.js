@@ -124,7 +124,8 @@ function cervWind(k, w) {
   if (k === 'WE') return n <= 28 ? 3 : 2;
   return n <= 30 ? 3 : 2;
 }
-function hoFlat(raw, sd) { const c = dir(sd); return raw != null && (((c === 'S' || c === 'SSW') && raw < 1.2) || (c === 'SW' && raw < 1.0)); }
+// Kev 1 Jan 2027 (Al & Waar chose Thirsty on 1.2 m SW 8 s): S / SSW / SW swell under 1.4 m doesn't get into Hang Over = flat (Glide's original rule)
+function hoFlat(raw, sd) { const c = dir(sd); return raw != null && (c === 'S' || c === 'SSW' || c === 'SW') && raw < 1.4; }
 function cervAdj(k, raw, sd) {
   if (raw == null) return null; const c = dir(sd);
   if (k === 'HO' || k === 'WE') return raw * (HOF[c] != null ? HOF[c] : .3);
@@ -163,6 +164,13 @@ function cervHour(k, w, d, raw, sd) {
   if (k === 'HO' && a != null && a < 2) cap = Math.min(cap, 3.5);
   return { st: Math.min(st, cap), g5: gate5(k, dir(d), w, a, dir(sd)), flat: k === 'HO' && hoFlat(raw, sd), adj: a, why };
 }
+// Day pick order (Kev 1 Jan 2027): Hang Over with rideable waves beats Thirsty when level or up to 0.5 behind; otherwise higher rating, then stronger wind.
+WW.pickCmp = (a, b) => {
+  const ka = WW.cervKey(a.s), kb = WW.cervKey(b.s), ra = a.rt || {}, rb = b.rt || {};
+  if (ka === 'HO' && kb === 'TP' && ra.waves && (ra.stars || 0) >= (rb.stars || 0) - 0.5) return -1;
+  if (kb === 'HO' && ka === 'TP' && rb.waves && (rb.stars || 0) >= (ra.stars || 0) - 0.5) return 1;
+  return (rb.stars || 0) - (ra.stars || 0) || (rb.kn || 0) - (ra.kn || 0);
+};
 WW.rateCerv = function (spot, F, M, d) {
   const k = WW.cervKey(spot); if (!k || !F || !F.hourly) return null;
   const o = d * 24, c = CERV[k], H = F.hourly, MH = M && M.hourly;
@@ -180,6 +188,7 @@ WW.rateCerv = function (spot, F, M, d) {
     const mx = Math.max(L[h], L[h + 1], L[h + 2]), sw = S[h + 1];
     if (!best || st > best.stars || (st === best.stars && mx > best.kn))
       best = { tp: k === 'TP', stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx), swell: sw, swellDir: dir(SD[h + 1]), adj: rows[1].adj,
+        waves: k === 'HO' && rows.every(x => !x.why.includes('flat') && !x.why.includes('no swell')),
         flat: rows.every(x => x.flat), note: (w => w.includes('flat') ? w.filter(x => x !== 'no swell') : w)([...new Set(rows.flatMap(x => x.why))]).join(', '), local: c.gust ? 'gust' : 'mean' };
   }
   return best || { stars: 0, from: null, to: null, dir: '', kn: 0 };
