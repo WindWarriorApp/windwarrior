@@ -19,6 +19,7 @@ WW.spotName = n => DISPLAY[n] || n;
 // Direction score 0–3 (0 = no go) and wind score 0–3; stars = best 3 daylight hours, 0–5 in halves.
 function dirScore(spot, d) {
   if (d == null) return null;
+  const k = WW.cervKey ? WW.cervKey(spot) : null; if (k) return cervDir(k, d);
   const o = spot.options || {};
   const c = dir(d);
   if (spot.region === 'Perth' && spot.kind === 'Ocean') {           // Kev's interim Perth rules (30 Dec)
@@ -43,14 +44,131 @@ function dirScore(spot, d) {
 const windScore = w => { const k = Math.round(w); return k < 12 ? 0 : k < 15 ? 1 : k < 18 ? 2 : k <= 25 ? 3 : k <= 30 ? 2 : 1; };
 WW.dirScore = dirScore;
 
+
+// ---------- Cervantes Predictor (port of Glide WW3/WW4 Score, rules as agreed 11–14 Nov 2026) ----------
+// Per daylight hour: direction 0–3 + wind 0–4 + swell 0–3 → stars = points / 2, best 3-hour window.
+// Local wind = forecast GUST at Hang Over (incl. Temples / Looney), Thirsty, Kooks; MEAN at Back Beach (Wedge), Centre Break (Green Head).
+const C16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const tbl = (best, good, ok) => { const t = {}; best.forEach(c => t[c] = 3); good.forEach(c => t[c] = 2); ok.forEach(c => t[c] = 1); return t; };
+const HOF = { W: 1, WSW: .95, SW: .9, SSW: .75, S: .57, SSE: .4, WNW: .85, NW: .5, NNW: .3 };   // HO / Back Beach swell direction factors (else 0.3)
+const KOF = { W: 1, WNW: .75, WSW: .5, NW: .5 };                                                  // Kooks: only these count
+const CERV = {
+  HO: { dir: tbl(['S', 'SSE', 'SSW'], ['SW'], ['SE', 'WSW', 'NW', 'WNW']), gust: true, min: 13 },
+  TP: { dir: tbl(['S', 'SSW', 'SSE'], ['SW', 'SE', 'NW'], ['W', 'WSW', 'NNW', 'ESE', 'WNW']), gust: true, min: 12 },
+  KO: { dir: tbl(['S', 'SSE'], ['SSW'], ['SW']), gust: true, min: 17 },
+  WE: { dir: tbl(['SSE', 'S'], ['SE', 'SSW'], ['SW', 'NE']), gust: false, min: 15 },
+  GH: { dir: tbl(['S', 'SSE'], ['SSW', 'SE'], ['SW']), gust: false, min: 15 }
+};
+const CKEY = { 'Hang Over': 'HO', 'Temples': 'HO', 'Looney Tunes': 'HO', 'Thirsty Point': 'TP', 'Kooks': 'KO', 'Wedge': 'WE', 'Green Head': 'GH' };
+WW.cervKey = spot => CKEY[spot && spot.name] || null;
+function cervDir(k, d) { return d == null ? null : (CERV[k].dir[dir(d)] || 0); }            // unlisted = No Go (Kev confirmed)
+function cervWind(k, w) {
+  const n = Math.round(w), c = CERV[k];
+  if (n < c.min) return 0;
+  if (k === 'TP' && n <= 17) return 1;
+  if (n <= 17) return 1; if (n <= 19) return 2; if (n <= 21) return 3; if (k === 'GH') return n <= 25 ? 4 : 1;
+  if (n <= 26) return 4;
+  if (k === 'WE') return n <= 28 ? 3 : 2;
+  return n <= 30 ? 3 : 2;
+}
+function hoFlat(raw, sd) { const c = dir(sd); return raw != null && (((c === 'S' || c === 'SSW') && raw < 1.2) || (c === 'SW' && raw < 1.0)); }
+function cervAdj(k, raw, sd) {
+  if (raw == null) return null; const c = dir(sd);
+  if (k === 'HO' || k === 'WE') return raw * (HOF[c] != null ? HOF[c] : .3);
+  if (k === 'KO') return raw * (KOF[c] || 0);
+  if (k === 'TP') return raw * .2;
+  return raw;                                                                           // GH raw
+}
+function cervSwell(k, raw, sd) {
+  const a = cervAdj(k, raw, sd); if (a == null) return null;
+  if (k === 'TP') return a <= .4 ? 1 : a <= .6 ? .5 : 0;                               // flat water: smaller is better
+  if (k === 'HO' && hoFlat(raw, sd)) return 0;
+  if (k === 'GH') return a < 1 ? 0 : a < 2 ? 1 : a < 3 ? 2 : 3;
+  if (k === 'KO') return a < 1 ? 0 : a < 1.75 ? 1 : a < 2.5 ? 2 : 3;
+  return a < 1 ? 0 : a < 1.5 ? 1 : a < 2.75 ? 2 : 3;                                   // HO / WE
+}
+function gate5(k, c, w, a, swc) {                                                         // 5★ only if every hour of the window meets this
+  const n = Math.round(w), best = CERV[k].dir[c] === 3;
+  if (!best) return false;
+  if (k === 'HO') return n >= 22 && n <= 26 && a >= 2.75 && ['W', 'WSW', 'SW'].includes(swc);
+  if (k === 'KO') return n >= 22 && n <= 26 && a >= 2.5;
+  if (k === 'WE') return n >= 22 && n <= 26 && a >= 2.75;
+  if (k === 'GH') return n >= 20 && n <= 25 && a >= 3;
+  if (k === 'TP') return n >= 22 && n <= 26 && a <= .4;
+  return false;
+}
+// one hour → { pts, cap, … }
+function cervHour(k, w, d, raw, sd) {
+  const ds = cervDir(k, d), ws = cervWind(k, w), sc = cervSwell(k, raw, sd), a = cervAdj(k, raw, sd);
+  let st = (ds + ws + (sc || 0)) / 2, cap = 5, why = [];
+  if (ws === 0) { st = 0; why.push('not sailable'); }
+  if (ds === 0) { cap = Math.min(cap, 1); why.push('no-go direction'); }
+  if (k !== 'TP' && sc === 0) { cap = Math.min(cap, 1); why.push(k === 'HO' && hoFlat(raw, sd) ? 'flat' : 'no swell'); }
+  if (ws === 1) cap = Math.min(cap, k === 'TP' ? 1.5 : 2);
+  if (k === 'GH' && Math.round(w) > 25) { cap = Math.min(cap, 1); why.push('bumpy > 25 kn'); }
+  if (k === 'GH' && raw != null && raw < 2) cap = Math.min(cap, 3.5);
+  if (k === 'HO' && a != null && a < 2) cap = Math.min(cap, 3.5);
+  return { st: Math.min(st, cap), g5: gate5(k, dir(d), w, a, dir(sd)), flat: k === 'HO' && hoFlat(raw, sd), adj: a, why };
+}
+WW.rateCerv = function (spot, F, M, d) {
+  const k = WW.cervKey(spot); if (!k || !F || !F.hourly) return null;
+  const o = d * 24, c = CERV[k], H = F.hourly, MH = M && M.hourly;
+  const L = (c.gust && H.wind_gusts_10m ? H.wind_gusts_10m : H.wind_speed_10m).slice(o, o + 24), D = H.wind_direction_10m.slice(o, o + 24);
+  const S = MH && MH.swell_wave_height ? MH.swell_wave_height.slice(o, o + 24) : [], SD = MH && MH.swell_wave_direction ? MH.swell_wave_direction.slice(o, o + 24) : [];
+  const [sr, ss] = sun(F, d); let best = null;
+  for (let h = 0; h + 2 < 24; h++) {
+    let ok = true, sum = 0, g5 = true, rows = [];
+    for (let i = h; i < h + 3; i++) {
+      if (!(i + 1 > sr && i < ss) || L[i] == null || D[i] == null) { ok = false; break; }
+      const r1 = cervHour(k, L[i], D[i], S[i], SD[i]); rows.push(r1); sum += r1.st; if (!r1.g5) g5 = false;
+    }
+    if (!ok) continue;
+    let st = Math.round(sum / 3 * 2) / 2; if (!g5) st = Math.min(st, 4.5);
+    const mx = Math.max(L[h], L[h + 1], L[h + 2]), sw = S[h + 1];
+    if (!best || st > best.stars || (st === best.stars && mx > best.kn))
+      best = { stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx), swell: sw, swellDir: dir(SD[h + 1]), adj: rows[1].adj,
+        flat: rows.every(x => x.flat), note: [...new Set(rows.flatMap(x => x.why))].join(', '), local: c.gust ? 'gust' : 'mean' };
+  }
+  return best || { stars: 0, from: null, to: null, dir: '', kn: 0 };
+};
+// "13–16h S 23 kn gust · 1.8 m SW · flat" – the window the rating used
+WW.rtLine = rt => (!rt || rt.from == null) ? 'No sailable window' : String(rt.from).padStart(2, '0') + '–' + String(rt.to).padStart(2, '0') + 'h ' + rt.dir + ' ' + rt.kn + ' kn' + (rt.local === 'gust' ? ' (local)' : '') +
+  (rt.swell != null ? ' · ' + rt.swell.toFixed(1) + ' m ' + rt.swellDir + ' swell' : '') + (rt.note ? ' · ' + rt.note : '');
+// Down Winder (Hang Over → Cervantes / Thirsty): 3 flat hours at HO with local wind ≥ 22 kn SSE–W → 4★ (25+ → 5★);
+// or Centre Break (Green Head) daylight mean > 25 kn with a Hang Over window ≥ 18 kn → 3–4★.
+WW.downWinder = function (spots, fc, d) {
+  const g = n => (fc[n + '|wind'] || {}).data, m = n => (fc[n + '|marine'] || {}).data;
+  const F = g('Hang Over'), M = m('Hang Over'); if (!F || !F.hourly) return null;
+  const o = d * 24, G = (F.hourly.wind_gusts_10m || F.hourly.wind_speed_10m).slice(o, o + 24), D = F.hourly.wind_direction_10m.slice(o, o + 24);
+  const S = M && M.hourly ? M.hourly.swell_wave_height.slice(o, o + 24) : [], SD = M && M.hourly ? M.hourly.swell_wave_direction.slice(o, o + 24) : [];
+  const [sr, ss] = sun(F, d), dwDir = x => x != null && x >= 146 && x <= 281;              // SSE – W
+  let out = null;
+  for (let h = 0; h + 2 < 24; h++) {
+    let ok = true, mn = 99;
+    for (let i = h; i < h + 3; i++) { if (!(i + 1 > sr && i < ss) || !dwDir(D[i]) || !hoFlat(S[i], SD[i]) || G[i] == null) { ok = false; break; } mn = Math.min(mn, G[i]); }
+    if (ok && Math.round(mn) >= 22) { const st = Math.round(mn) >= 25 ? 5 : 4; if (!out || st > out.stars) out = { stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mn), why: 'Hang Over flat + ' + Math.round(mn) + ' kn' }; }
+  }
+  const FG = g('Green Head');
+  if (!out && FG && FG.hourly) {
+    let pk = 0; for (let h = Math.ceil(sr); h < ss && h < 24; h++) pk = Math.max(pk, FG.hourly.wind_speed_10m[o + h] || 0);
+    if (pk > 25) for (let h = 0; h + 2 < 24; h++) {
+      let ok = true, mn = 99;
+      for (let i = h; i < h + 3; i++) { if (!(i + 1 > sr && i < ss) || !dwDir(D[i]) || G[i] == null) { ok = false; break; } mn = Math.min(mn, G[i]); }
+      if (ok && Math.round(mn) >= 18) { const st = Math.round(mn) >= 22 ? 4 : 3; if (!out || st > out.stars) out = { stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mn), why: 'Centre Break overpowered (' + Math.round(pk) + ' kn)' }; }
+    }
+  }
+  return out;
+};
+
 function sun(F, d) {
   let sr = hr(F && F.daily && F.daily.sunrise && F.daily.sunrise[d]), ss = hr(F && F.daily && F.daily.sunset && F.daily.sunset[d]);
   return [sr == null ? 6 : sr, ss == null ? 19 : ss];
 }
 WW.sun = sun;
 
-WW.rate = function (spot, F, d) {
+WW.rate = function (spot, F, d, M) {
   if (!F || !F.hourly) return null;
+  if (WW.cervKey(spot)) return WW.rateCerv(spot, F, M, d);
   const o = d * 24, W = F.hourly.wind_speed_10m.slice(o, o + 24), D = F.hourly.wind_direction_10m.slice(o, o + 24);
   const [sr, ss] = sun(F, d);
   let best = null;

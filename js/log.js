@@ -10,9 +10,9 @@ WW.viewDay = async function (app, el, name) {
   const s = app.spots.find(x => x.name === name); if (!s) { el.innerHTML = '<p class="msg err">Spot not found.</p>'; return; }
   const F = (app.fc[s.name + '|wind'] || {}).data, M = (app.fc[s.name + '|marine'] || {}).data;
   if (!F) { el.innerHTML = '<p class="msg">No forecast yet for this spot.</p>'; return; }
-  const rt = WW.rate(s, F, 0) || {}, nm = WW.spotName(s.name), [sr, ss] = WW.sun(F, 0), off = Number(s.tide_offset) || 0;
+  const rt = WW.rate(s, F, 0, M) || {}, nm = WW.spotName(s.name), [sr, ss] = WW.sun(F, 0), off = Number(s.tide_offset) || 0;
   let h = '<p><a href="#today">‹ Today</a></p><div class="card"><h2 style="font-size:26px">' + esc(nm) + '</h2><div class="muted">' + esc(WW.dayLabel(WW.days(F)[0] || '')) + ' · detailed forecast</div>' +
-    '<div class="rating" style="margin-top:4px">' + WW.hands(rt.stars) + ' <span class="small muted">' + rt.stars + ' / 5' + (rt.from != null ? ' · best ' + String(rt.from).padStart(2, '0') + '–' + String(rt.to).padStart(2, '0') + 'h ' + rt.dir + ' ' + rt.kn + ' kn' : '') + '</span></div>' +
+    '<div class="rating" style="margin-top:4px">' + WW.hands(rt.stars) + ' <span class="small muted">' + rt.stars + ' / 5' + ' · best ' + WW.rtLine(rt) + '</span></div>' +
     WW.legend + WW.dayChart(s, F, M, 0, rt) + '</div>';
   // hourly breakdown
   h += '<div class="card"><h3 style="font-size:16px;margin-bottom:6px">Hour by hour</h3><div style="overflow-x:auto"><table class="hours"><thead><tr><th>Time</th><th>Wind</th><th>Dir</th>' + (M ? '<th>Swell</th><th>Tide</th>' : '') + '<th>Temp</th></tr></thead><tbody>';
@@ -67,7 +67,7 @@ WW.viewLog = function (app, el, name) {
       const pics = [...document.getElementById('lPics').files].slice(0, 3);
       if (pics.length) b.textContent = 'Uploading photos…';
       const photos = pics.length ? await WW.uploadPhotos(app, pics) : [];
-      const F = (app.fc[s.name + '|wind'] || {}).data, M = (app.fc[s.name + '|marine'] || {}).data, rt = F ? WW.rate(s, F, 0) : null;
+      const F = (app.fc[s.name + '|wind'] || {}).data, M = (app.fc[s.name + '|marine'] || {}).data, rt = F ? WW.rate(s, F, 0, M) : null;
       const row = {
         member_email: app.user.email.toLowerCase(), rider_name: (app.member && app.member.name) || app.user.email, location: s.name, started_at: startUtc,
         session_end: v('lEnd') || null, wind_obs: v('lWind') || null, wave_obs: v('lWave') || null, comments: v('lCom') || null,
