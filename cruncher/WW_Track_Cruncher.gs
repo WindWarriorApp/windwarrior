@@ -7,9 +7,9 @@ var BEACH = { win: 1, minS: 5, shortS: 4, shortM: 25, minTurns: 1 };
 var WW_SPOTS = [
   // name, region, lat, lon, time zone, options { tide: datum offset m, water: 'lake'|'river' (no swell/tide), r: launch radius km, reef: pass-by km,
   //   face: direction the beach faces out to sea (deg) – enables wave counting, side: -1 / +1 = waves only ridden one way along the shore (-1 = left of straight-in, e.g. north on a W-facing beach) }
-  ['Hang Over',   'West', -30.59799, 115.09847, 'Australia/Perth', { tide: 0.57, face: 270, side: -1 }], // take-off zone from Kev's GPS wave rides (14 rides)
-  ['Temples',     'West', -30.60188, 115.09793, 'Australia/Perth', { tide: 0.57, face: 270, side: -1 }], // take-off zone (7 rides)
-  ['Looney Tunes','West', -30.60272, 115.09796, 'Australia/Perth', { tide: 0.57, face: 270, side: -1 }], // take-off zone (15 rides) – fickle
+  ['Hang Over',   'West', -30.59799, 115.09847, 'Australia/Perth', { tide: 0.57, face: 270, side: -1, angled: true }], // take-off zone from Kev's GPS wave rides (14 rides)
+  ['Temples',     'West', -30.60188, 115.09793, 'Australia/Perth', { tide: 0.57, face: 270, side: -1, angled: true }], // take-off zone (7 rides)
+  ['Looney Tunes','West', -30.60272, 115.09796, 'Australia/Perth', { tide: 0.57, face: 270, side: -1, angled: true }], // take-off zone (15 rides) – fickle
   ['Thirsty Point','West',-30.50973, 115.05866, 'Australia/Perth', { tide: 0.57, flat: true }], // flat water off the point – no wave counting; speed / gybe stats
   ['Kooks',       'West', -30.52017, 115.04373, 'Australia/Perth', { tide: 0.57, face: 270, pocket: 0.6, outer: true }], // offshore reef reached from Thirsty: own 600 m zone, one wave there makes it a part of the session; outer-reef wave rule
   ['Wedge',       'West', -30.796106, 115.189172, 'Australia/Perth', { tide: 0.57, face: 260 }], // Back Beach (Wedge) – Kev's pin 1 Jan 2027
@@ -30,7 +30,8 @@ var WW_SPOTS = [
   ['Swan River',  'Perth', -32.0200,  115.8150,  'Australia/Perth', { r: 4.5, water: 'river' }]  // Melville Water (Point Walter – Attadale – Melville Beach Rd – Lucky Bay); split when pins supplied
 ];
 var ZONE_KM = 1.5;               // a GPS point belongs to the nearest spot within this (splitting one session across spots)
-var SPLIT_MIN = 15;              // minutes at a spot for it to count as its own part of the session
+var SPLIT_MIN = 15;
+var BREAK_MIN = 5;               // Hang Over / Temples / Looney: 5+ min and a wave caught there makes that break its own part (Kev 1 Jan 2027)              // minutes at a spot for it to count as its own part of the session
 var LAUNCH_RADIUS_KM = 3;        // spot nearest the session's launch point (first GPS fix) wins, if within this
 var SPOT_RADIUS_KM = 6;
 var MOVING_KN = 2;               // 'moving time' (like Strava) = time spent faster than this (kn)
@@ -307,6 +308,32 @@ function waveRides(points, face, side, wo) {
   var lS = 0, lM = 0; rides.forEach(function (r) { lS = Math.max(lS, r.s); lM = Math.max(lM, r.m); });
   return { waves: rides.length, longestS: lS, longestM: lM, rides: rides };
 }
+// Hang Over / Temples / Looney light-wind style (Kev 1 Jan 2027, 24/11/2026 session): sit or slog on the inside, then catch the wave and
+// angle NE with it. Raw fix-to-fix: caught from under 7 kn within 12 s, riding 8+ kn heading north of straight-in (the side the waves peel),
+// held at 6+ kn, overall direction 5–95° north of straight-in, 4–30 s, 20–200 m, then kick-out / stop / turn back out within 15 s.
+// Runs longer than 30 s / 200 m straight in are the ride back to the beach, not waves. Only adds rides the along-shore rule missed.
+function angledRides(points, face) {
+  var shore = (face + 180) % 360, s = [], rides = [];
+  for (var i = 1; i < points.length; i++) { var dt = (points[i].t - points[i - 1].t) / 1000; if (dt <= 0 || dt > 15) { s.push(null); continue; }
+    var sg = (((bearing(points[i - 1], points[i]) - shore) % 360) + 540) % 360 - 180;
+    s.push({ t: points[i].t, lat: points[i].lat, lon: points[i].lon, kn: hav(points[i - 1], points[i]) / dt * 3600 / 1.852, sg: sg, d: hav(points[i - 1], points[i]) * 1000, dt: dt }); }
+  var k = 0;
+  while (k < s.length) {
+    var x = s[k]; if (!(x && x.kn >= 8 && x.sg <= -5 && x.sg >= -110)) { k++; continue; }
+    var slow = false; for (var b = k - 1; b >= 0 && s[b] && x.t - s[b].t <= 12000; b--) if (s[b].kn < 7) { slow = true; break; }
+    var j = k; while (j + 1 < s.length && s[j + 1] && s[j + 1].kn >= 6 && s[j + 1].sg >= -120 && s[j + 1].sg <= 25) j++;
+    var m = 0, sx = 0, sy = 0, top = 0; for (var q = k; q <= j; q++) { if (q > k) m += s[q].d; sx += Math.cos(s[q].sg * Math.PI / 180) * s[q].d; sy += Math.sin(s[q].sg * Math.PI / 180) * s[q].d; top = Math.max(top, s[q].kn); }
+    var dur = (s[j].t - x.t) / 1000 + x.dt, msg = Math.atan2(sy, sx) * 180 / Math.PI, exit = false;
+    for (var e = j + 1; e < s.length && s[e] && s[e].t - s[j].t <= 15000; e++) if (s[e].kn < 5 || s[e].sg > 60 || s[e].sg < -130) { exit = true; break; }
+    if (slow && exit && dur >= 4 && m >= 20 && dur <= 30 && m <= 200 && msg <= -5 && msg >= -95) {
+      var seg = s.slice(k, j + 1);
+      rides.push({ t: x.t, lat: x.lat, lon: x.lon, lat2: s[j].lat, lon2: s[j].lon, s: Math.round(dur), m: Math.round(m), kn: Math.round(m / dur * 1.944 * 10) / 10,
+        top: Math.round(Math.max(top, m / dur * 1.944) * 10) / 10, turns: rideTurns(rawRide(points, x.t, s[j].t)), path: encodeTrack(seg, 30), angled: true });
+    }
+    k = j + 1;
+  }
+  return rides;
+}
 // Reef breaks well offshore (Green Head outer reef): a wave = a planing run (9+ kn) that is NOT heading back out to sea (within 80° of
 // shoreward, so across the wave face either way or in with it), caught from slow (under 7 kn within 12 s before – sitting/slogging on the
 // peak), linked turns allowed (bottom turns / off-the-tops swing the heading), overall direction within 45° of shoreward
@@ -452,12 +479,17 @@ function crunch(trk, opts) {
   var face = waveK != null ? opt(+waveK).face : (mso.flat ? null : mso.face), side = waveK != null ? opt(+waveK).side : mso.side;
   var wo = waveK != null ? opt(+waveK) : mso;
   var all = sport !== 'Windsurf' ? paddleRides(a.points, face, sport) : wo.outer ? reefRides(a.points, face) : waveRides(a.points, face, side, wo.beach), rides = [];
+  if (all && sport === 'Windsurf' && wo.angled) {                                           // add angled rides the along-shore rule missed
+    angledRides(a.points, face).forEach(function (r) { if (!all.rides.some(function (c) { return Math.abs(c.t - r.t) < 15000; })) all.rides.push(r); });
+    all.rides.sort(function (x, y) { return x.t - y.t; }); all.waves = all.rides.length;
+  }
   trk.sportName = sport;
   if (sport !== 'Windsurf') a.mins = a.elapsedMins;                                        // surfers sit a lot – show time on the water, not moving time
   if (all) all.rides.forEach(function (r) { r.zone = zoneOf(r); if (r.zone >= 0 ? !opt(r.zone).flat : !mso.flat) rides.push(r); });
-  var parts = byTime.filter(function (k) { return z.secs[k] >= SPLIT_MIN * 60 || (opt(+k).pocket && rides.some(function (r) { return r.zone === +k; })); });
+  var parts = byTime.filter(function (k) { var caught = rides.some(function (r) { return r.zone === +k; });
+    return z.secs[k] >= SPLIT_MIN * 60 || (opt(+k).pocket && caught) || (opt(+k).angled && caught && z.secs[k] >= BREAK_MIN * 60); });
   var off = tzOffsetMin(a.start, (parts.length ? WW_SPOTS[+parts[0]][4] : spot.tz), a.first.lon);
-  rides.forEach(function (r, i) { r.no = i + 1; var d = new Date(r.t + off * 60000), zz = function (n) { return (n < 10 ? '0' : '') + n; };
+  rides.forEach(function (r, i) { r.no = i + 1; r.breakName = r.zone >= 0 ? WW_SPOTS[r.zone][0] : null; var d = new Date(r.t + off * 60000), zz = function (n) { return (n < 10 ? '0' : '') + n; };
     r.local = fmtLocal(r.t, off).date + 'T' + zz(d.getUTCHours()) + ':' + zz(d.getUTCMinutes()) + ':' + zz(d.getUTCSeconds()); });
   function spotObj(k) { var S = WW_SPOTS[k]; return { name: S[0], region: S[1], tz: S[4], km: 0 }; }
   if (parts.length <= 1) {
@@ -603,7 +635,7 @@ function processJob(job, t0) {
         try { var cd = fetchConditions(s); Object.keys(cd).forEach(function (k) { s[k] = cd[k]; }); } catch (x) {}
         s.start = s.date + 'T' + s.start + ':00'; s.end = s.date + 'T' + s.end + ':00';
         (s.rideObjs || []).forEach(function (r) { waveRows.push({ wave_key: job.rider + '|' + new Date(r.t).toISOString(), member_email: job.rider, rider_name: job.riderName,
-          session_group: s.group, session_key: s.key, spot: s.spot, sport: s.sport || 'Windsurf', 'break': s.spot, wave_date: s.date, wave_no: r.no, start_local: r.local, secs: r.s, metres: r.m,
+          session_group: s.group, session_key: s.key, spot: s.spot, sport: s.sport || 'Windsurf', 'break': r.breakName || s.spot, wave_date: s.date, wave_no: r.no, start_local: r.local, secs: r.s, metres: r.m,
           avg_kn: r.kn, top_kn: r.top, turns: r.turns, lat: r.lat, lon: r.lon, lat2: r.lat2, lon2: r.lon2, path_polyline: r.path }); });
         rows.push(sessionRow(s)); job.added++; job.spots[s.spot] = (job.spots[s.spot] || 0) + 1;
         if (p === 0 && !job.log && !s.private && s.spot !== 'Other') logRows.push({ rider: job.rider, riderName: job.riderName, spot: s.spot, start: s.startUtc, end: s.end.slice(11, 16), sport: s.sport || 'Windsurf',
