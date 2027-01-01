@@ -172,7 +172,7 @@ WW.downWinder = function (spots, fc, d) {
   const FG = g('Green Head');
   if (!out && FG && FG.hourly) {
     let pk = 0; for (let h = Math.ceil(sr); h < ss && h < 24; h++) pk = Math.max(pk, FG.hourly.wind_speed_10m[o + h] || 0);
-    if (pk > 25) for (let h = 0; h + 2 < 24; h++) {
+    if (Math.round(pk) >= 28) for (let h = 0; h + 2 < 24; h++) {            // Centre Break too lumpy from 28 kn mean (Kev 1 Jan 2027, was > 25)
       let ok = true, mn = 99;
       for (let i = h; i < h + 3; i++) { if (!(i + 1 > sr && i < ss) || !dwDir(D[i]) || G[i] == null) { ok = false; break; } mn = Math.min(mn, G[i]); }
       if (ok && Math.round(mn) >= 18) { const st = Math.round(mn) >= 22 ? 4 : 3; if (!out || st > out.stars) out = { stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mn), why: 'Centre Break overpowered (' + Math.round(pk) + ' kn)' }; }
