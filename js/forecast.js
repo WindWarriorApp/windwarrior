@@ -200,7 +200,7 @@ WW.rate = function (spot, F, d, M) {
     let st = Math.round((sum / 3) / 6 * 5 * 2) / 2;
     if (cap) st = Math.min(st, 1); if (minWs === 1) st = Math.min(st, 2); if (minWs === 2) st = Math.min(st, 3); if (zero) st = 0;  // light wind caps the rating
     const mx = Math.max(W[h], W[h + 1], W[h + 2]);
-    if (!best || st > best.stars || (st === best.stars && mx > best.kn)) best = { tp: k === 'TP', stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx) };
+    if (!best || st > best.stars || (st === best.stars && mx > best.kn)) best = { stars: st, from: h, to: h + 3, dir: dir(D[h + 1]), kn: Math.round(mx) };
   }
   return best || { stars: 0, from: null, to: null, dir: '', kn: 0 };
 };
