@@ -142,6 +142,9 @@ WW.viewProfileEdit = async function (app, el, regionChips, signOut) {
     '<label for="pWeight">Weight band (kg)</label><select id="pWeight"><option value="">Not set</option>' + WEIGHT.map(w => '<option' + (P.weight_band === w ? ' selected' : '') + '>' + w + '</option>').join('') + '</select>' +
     '<label for="pMin">Lowest wind you’ll go out in (kn)</label><input id="pMin" type="number" min="5" max="40" step="1" value="' + (P.min_wind_kn || '') + '"></div>' +
     '<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="pCrew"' + (P.crew_alerts === false ? '' : ' checked') + ' style="width:auto;min-height:0"> Email me the crew alert when any spot is forecast 5👌🏼</label>' +
+    '<div class="privbox" style="margin-top:12px"><b>Crew notifications</b><p class="small muted" style="margin:2px 0 6px">Sent to your phone when notifications are on (below). Nothing between 9pm and 7am – it waits for the morning.</p>' +
+    [['nNews', 'notify_news', '📰 New news posts'], ['nSess', 'notify_sessions', '🏄 New sessions from the crew (ridden in the last 48 h, your home coast)'], ['nAll', 'sessions_all_coasts', '   …sessions from every coast, not just mine'], ['nKings', 'notify_kings', '👑 Kings changes – new kings, and when someone takes your crown']]
+      .map(([id, k, t]) => '<label style="display:flex;gap:8px;align-items:center;margin:6px 0' + (id === 'nAll' ? ';padding-left:22px' : '') + '"><input type="checkbox" id="' + id + '"' + ((k === 'sessions_all_coasts' ? P[k] === true : P[k] !== false) ? ' checked' : '') + ' style="width:auto;min-height:0"> ' + t.trim() + '</label>').join('') + '</div>' +
     '<div id="pMsg"></div><button class="btn" id="pSave">Save profile</button> <a class="btn alt" href="#member-' + me.id + '">See my profile card</a></div>' +
     '<div class="card" id="pushBox"></div><div class="card" id="alBox"></div>' +
     '<div class="card"><label>Home coast</label>' + regionChips() + '<p class="small muted">Your coast is remembered on this device.</p><button class="btn alt" id="so2">Sign out</button></div>';
@@ -167,7 +170,7 @@ WW.viewProfileEdit = async function (app, el, regionChips, signOut) {
     const upd = { blurb: el.querySelector('#pBlurb').value.trim() || null, home_spots: [...el.querySelectorAll('#pHome .chip.on')].map(x => x.dataset.v),
       sports: [...el.querySelectorAll('#pSports .chip.on')].map(x => x.dataset.v), quiver };
     const mn = parseInt(el.querySelector('#pMin').value, 10);
-    const pv = { member_id: me.id, weight_band: el.querySelector('#pWeight').value || null, min_wind_kn: mn >= 5 && mn <= 40 ? mn : null, crew_alerts: el.querySelector('#pCrew').checked, updated_at: new Date().toISOString() };
+    const pv = { member_id: me.id, weight_band: el.querySelector('#pWeight').value || null, min_wind_kn: mn >= 5 && mn <= 40 ? mn : null, crew_alerts: el.querySelector('#pCrew').checked, notify_news: el.querySelector('#nNews').checked, notify_sessions: el.querySelector('#nSess').checked, sessions_all_coasts: el.querySelector('#nAll').checked, notify_kings: el.querySelector('#nKings').checked, updated_at: new Date().toISOString() };
     const [r1, r2] = await Promise.all([app.sb.from('members').update(upd).eq('id', me.id), app.sb.from('member_private').upsert(pv)]);
     b.disabled = false;
     const err = r1.error || r2.error;
