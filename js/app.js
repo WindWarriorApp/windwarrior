@@ -111,8 +111,14 @@ function viewHome() {
 }
 
 async function viewNews() {
-  const { data } = await sb.from('news').select('*').eq('approved', true).order('posted_at', { ascending: false });
-  view.innerHTML = (data && data.length ? data.map(n => '<article class="card"><h2 style="font-size:20px">' + esc(n.title) + '</h2><div class="small muted">' + esc(n.posted_by || '') + (n.posted_at ? ' · ' + WW.dmy(n.posted_at, 'Australia/Perth') : '') + '</div>' + (n.photo_url ? '<img src="assets/news/' + esc(n.photo_url.split('/').pop()) + '" alt="' + esc(n.title) + '" style="width:100%;border-radius:12px;margin-top:10px" onerror="this.remove()">' : '') + '<p style="white-space:pre-line">' + esc(n.body) + '</p></article>').join('') : '<p class="empty">No news yet.</p>');
+  const { data } = await sb.from('news').select('*').eq('approved', true).order('posted_at', { ascending: false, nullsFirst: false });
+  // photo_url: old Glide link (copy in assets/news) or "sb:<path>[|sb:<path>]" = private 'photos' bucket, members only
+  const paths = (data || []).flatMap(n => String(n.photo_url || '').split('|').filter(x => x.startsWith('sb:')).map(x => x.slice(3)));
+  const signed = {};
+  if (paths.length) { const { data: u } = await sb.storage.from('photos').createSignedUrls(paths, 6 * 3600); (u || []).forEach(x => { if (x.signedUrl) signed[x.path] = x.signedUrl; }); }
+  const pics = n => String(n.photo_url || '').split('|').filter(Boolean).map(x => x.startsWith('sb:') ? signed[x.slice(3)] : 'assets/news/' + x.split('/').pop()).filter(Boolean)
+    .map(src => '<img src="' + esc(src) + '" alt="' + esc(n.title) + '" style="width:100%;border-radius:12px;margin-top:10px" onerror="this.remove()">').join('');
+  view.innerHTML = (data && data.length ? data.map(n => '<article class="card"><h2 style="font-size:20px">' + esc(n.title) + '</h2><div class="small muted">' + esc(n.posted_by || '') + (n.posted_at ? ' · ' + WW.dmy(n.posted_at, 'Australia/Perth') : '') + '</div>' + pics(n) + '<p style="white-space:pre-line">' + esc(n.body) + '</p></article>').join('') : '<p class="empty">No news yet.</p>');
 }
 
 function viewProfile() { return WW.viewProfileEdit(app, view, regionChips, signOut); }
