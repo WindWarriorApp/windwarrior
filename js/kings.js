@@ -55,7 +55,9 @@ const SPORT_LABEL = { Windsurf: 'Sail', Foil: 'Foil', Kite: 'Kite', SUP: 'SUP', 
 const GROUP = { WIND: ['Windsurf', 'Foil', 'Kite'], SURF: ['SUP', 'Surf', 'ProneFoil'] };
 const SPORTS = ['Windsurf', 'Foil', 'Kite', 'SUP', 'Surf', 'ProneFoil'];
 const isGroup = sp => !!GROUP[sp];
-const titleOf = (b, sp) => isGroup(sp) ? b.title : (b.titles && b.titles[sp]) || b.title;   // King of Kings keeps the break's own title (heading says King of Kings)
+// King of Kings titles (Kev 2 Jan 2027): "The High Priest" → "The Wind High Priest"; others get a tag: "King of the Kooks (Wind)". boards.titles.WIND / .SURF override.
+const groupTitle = (b, sp) => { const g = sp === 'WIND' ? 'Wind' : 'Surf', t = b.title || ''; return /^The /.test(t) ? 'The ' + g + ' ' + t.slice(4) : t + ' (' + g + ')'; };
+const titleOf = (b, sp) => (b.titles && b.titles[sp]) || (isGroup(sp) ? groupTitle(b, sp) : b.title);
 const sportsOf = b => (b.sports && b.sports.length ? b.sports : ['Windsurf']).slice().sort((x, y) => SPORTS.indexOf(x) - SPORTS.indexOf(y));
 const runs = (b, sp) => isGroup(sp) ? GROUP[sp].some(s => sportsOf(b).includes(s)) : sportsOf(b).includes(sp);
 const sportChips = (sp, list) => '<div class="chips" role="group" aria-label="Sport">' + (list || ['WIND', 'SURF'].concat(SPORTS)).map(k => '<button class="chip' + (sp === k ? ' on' : '') + '" data-pref="kingSport" data-val="' + k + '">' + SPORT_LABEL[k] + '</button>').join('') + '</div>';
