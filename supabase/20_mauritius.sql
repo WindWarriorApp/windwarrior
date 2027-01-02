@@ -40,3 +40,10 @@ on conflict (spot) do update set bounds = excluded.bounds, map_image = excluded.
 insert into public.boards (name, title, kind, sort, region, sports) values ('One Eye', 'King of One Eye', 'Waves', 42, 'Mauritius', '{Windsurf,Foil,Surf}')
 on conflict (name) do update set region = excluded.region, sports = excluded.sports, sort = excluded.sort;
 select public.ww_fetch('forecast') as forecast_queued;
+
+-- Direction tables from Kev's notes (2 Jan): ESE–SE trades blow cross-offshore (best), E / SSE good, ENE / S ok, the rest no go.
+-- Manawa: S–SW groundswell 12 s+, fun 1–3 m, holds 4–6 m+; season May–Oct; channel current – return hard above ~4 m. (Swell not scored yet outside Cervantes.)
+update public.spots set options = options || '{"dirs": {"best": ["ESE","SE"], "good": ["E","SSE"], "ok": ["ENE","S"]}}'::jsonb,
+  rules_notes = case name when 'Manawa' then 'Exposed outer-reef left, 0.8–2 km off Le Morne SW tip; long rolling walls into a deep channel (softer than One Eye). Best S–SW groundswell 12 s+, fun 1–3 m, holds 4–6 m+. ESE–SE trades cross-offshore, 15–25+ kn. Season May–Oct. Launch Kite Lagoon / La Pointe; strong outbound channel current – return hard above ~4 m.' else rules_notes end
+where name in ('Manawa', 'Platin Rouge', 'One Eye');
+select name, options, left(rules_notes, 60) from public.spots where region = 'Mauritius' order by sort;
