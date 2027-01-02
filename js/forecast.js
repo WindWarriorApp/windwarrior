@@ -10,13 +10,13 @@ const LIVE = {
   'Wedge': ['Lancelin (Defence)', 1.0], 'Wedge Island': ['Lancelin (Defence)', 1.0],
   'Red Head': ['Nobbys', 0.88], 'Blacksmiths': ['Nobbys', 0.88], 'Toowoon Bay': ['Norah Head', 1.0],
   '16 Footers': ["Mark's Point", 1.0], 'Valentine': ["Mark's Point", 1.0], 'Croudace Bay': ["Mark's Point", 1.0],
-  'Manawa': ['Plaisance airport', 1.0], 'One Eye': ['Plaisance airport', 1.0],   // Plaisance airport (FIMP) METAR, ~40 km E – estimate only
+  'Manawa': ['Plaisance airport', 1.0], 'Platin Rouge': ['Plaisance airport', 1.0], 'One Eye': ['Plaisance airport', 1.0],   // Plaisance airport (FIMP) METAR, ~40 km E – estimate only
   'Pinnaroo': ['Swanbourne', 1.0], 'Seal Island': ['Swanbourne', 1.0], 'Mettams': ['Swanbourne', 1.0], 'Dutch Inn': ['Swanbourne', 1.0], 'Swan River': ['Swanbourne', 0.9]
 };
 const DISPLAY = { 'Dutch Inn': 'Dutchies', 'Pinnaroo': 'Pinnaroo Point', 'Green Head': 'Centre Break', 'Wedge': 'Back Beach', 'Wedge Island': 'Wedge Island' };
 WW.spotName = n => DISPLAY[n] || n;
 // Break name + its location (Kev 1 Jan 2027): Centre Break · Green Head, Back Beach · Wedge, Wedge Island · Wedge
-const AREA = { 'Green Head': 'Green Head', 'Wedge': 'Wedge', 'Wedge Island': 'Wedge', 'Muddies': 'Old Bar, North Coast', 'Manawa': 'Le Morne', 'One Eye': 'Le Morne', 'Toowoon Bay': 'Central Coast' };
+const AREA = { 'Green Head': 'Green Head', 'Wedge': 'Wedge', 'Wedge Island': 'Wedge', 'Muddies': 'Old Bar, North Coast', 'Manawa': 'Le Morne', 'Platin Rouge': 'Le Morne', 'One Eye': 'Le Morne', 'Toowoon Bay': 'Central Coast' };
 WW.spotArea = (n, region) => AREA[n] || region || '';
 WW.spotFull = n => AREA[n] ? WW.spotName(n) + ' · ' + AREA[n] : WW.spotName(n);
 

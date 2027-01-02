@@ -15,3 +15,16 @@ on conflict (name) do update set region = excluded.region, sports = excluded.spo
 insert into public.live_stations (name, feed_url) values ('Plaisance airport', 'https://aviationweather.gov/api/data/metar?ids=FIMP&format=json&hours=8')
 on conflict (name) do update set feed_url = excluded.feed_url;
 select public.ww_fetch('forecast') as forecast_queued, public.ww_fetch('live') as live_queued;
+
+-- Platin Rouge (Kev 2 Jan): inner break beside the main pass, left-hander on S–SW swell 0.5–2 m, best around high tide (shallow reef at low),
+-- boat or ~25 min paddle, strong channel currents on the return.
+insert into public.spots (name, region, kind, lat, lon, fc_lat, fc_lon, marine_lat, marine_lon, tz, cell, facing, tide_offset, sort, options, rules_notes, active)
+values ('Platin Rouge', 'Mauritius', 'Ocean', -20.476883, 57.308003, -20.476883, 57.308003, -20.476883, 57.308003,
+  'Indian/Mauritius', 'sea', 200, 0, 41, '{}', 'Inner break beside the main pass at Le Morne. Left-hander on S–SW swell (0.5–2 m). Best around high tide – reef shallow at low. Boat or ~25 min paddle; strong channel currents on the return.', true)
+on conflict (name) do update set lat = excluded.lat, lon = excluded.lon, fc_lat = excluded.fc_lat, fc_lon = excluded.fc_lon,
+  marine_lat = excluded.marine_lat, marine_lon = excluded.marine_lon, region = excluded.region, tz = excluded.tz, facing = excluded.facing, sort = excluded.sort, rules_notes = excluded.rules_notes;
+insert into public.spot_maps (spot, bounds, map_image) values ('Platin Rouge', '-20.464130,-20.484301,57.299865,57.324932', 'platin-rouge.jpg')
+on conflict (spot) do update set bounds = excluded.bounds, map_image = excluded.map_image;
+insert into public.boards (name, title, kind, sort, region, sports) values ('Platin Rouge', 'King of Platin Rouge', 'Waves', 41, 'Mauritius', '{Windsurf,Foil,Surf}')
+on conflict (name) do update set region = excluded.region, sports = excluded.sports, sort = excluded.sort;
+select public.ww_fetch('forecast') as forecast_queued;
