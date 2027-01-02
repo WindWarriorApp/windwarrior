@@ -27,6 +27,9 @@ function dirScore(spot, d) {
   const k = WW.cervKey ? WW.cervKey(spot) : null; if (k) return cervDir(k, d);
   const o = spot.options || {};
   const c = dir(d);
+  if (o.dirs) {                                                          // explicit per-spot table (spots.options.dirs = { best:[], good:[], ok:[] }; unlisted = no go)
+    const t = o.dirs; return (t.best || []).includes(c) ? 3 : (t.good || []).includes(c) ? 2 : (t.ok || []).includes(c) ? 1 : 0;
+  }
   if (spot.region === 'Perth' && spot.kind === 'Ocean') {           // Kev's interim Perth rules (30 Dec)
     if (['S', 'SSE', 'SSW'].includes(c)) return 3;
     if (c === 'SW') return 2;
