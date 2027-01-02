@@ -8,7 +8,7 @@ const LIVE = {
   'Hang Over': ['Lancelin (Defence)', 1.35], 'Temples': ['Lancelin (Defence)', 1.35], 'Looney Tunes': ['Lancelin (Defence)', 1.35],
   'Thirsty Point': ['Lancelin (Defence)', 1.35], 'Kooks': ['Lancelin (Defence)', 1.35], 'Green Head': ['Lancelin (Defence)', 1.35],
   'Wedge': ['Lancelin (Defence)', 1.0], 'Wedge Island': ['Lancelin (Defence)', 1.0],
-  'Red Head': ['Nobbys', 0.88], 'Blacksmiths': ['Nobbys', 0.88], 'Toowoon Bay': ['Norah Head', 1.0],
+  'Red Head': ['Nobbys', 0.88], 'Blacksmiths': ['Nobbys', 0.88], 'Toowoon Bay': ['Norah Head', 1.0], 'Muddies': ['Taree Airport', 1.0],   // BOM Taree Airport AWS, ~12 km inland of Old Bar – estimate only (coastal sea breeze reads higher at the beach)
   '16 Footers': ["Mark's Point", 1.0], 'Valentine': ["Mark's Point", 1.0], 'Croudace Bay': ["Mark's Point", 1.0],
   'Manawa': ['Plaisance airport', 1.0], 'Platin Rouge': ['Plaisance airport', 1.0], 'One Eye': ['Plaisance airport', 1.0],   // Plaisance airport (FIMP) METAR, ~40 km E – estimate only
   'Pinnaroo': ['Swanbourne', 1.0], 'Seal Island': ['Swanbourne', 1.0], 'Mettams': ['Swanbourne', 1.0], 'Dutch Inn': ['Swanbourne', 1.0], 'Swan River': ['Swanbourne', 0.9]
@@ -281,8 +281,12 @@ function parseObs(name, data) {
     });
   }
   if (data.wlatest != null || data.wspeed != null) {                     // LMYC (Mark's Point) steelSeries
-    const now = WW.localParts(Date.now(), 'Australia/Sydney');
-    return [{ t: '', day: now.y + now.m + now.d, h: +now.H + (+now.M) / 60, kn: Number(data.wlatest), gust: Number(data.wgust), deg: Number(data.avgbearing != null ? data.avgbearing : data.bearing) }];
+    // The club feed has only the current reading. Since 2 Jan 2027 the database keeps each reading in data.hist
+    // (newest first, last 30 h) so the live chart can draw today's trace like the BOM stations.
+    const pt = (ms, kn, g, d) => { const p = WW.localParts(ms, 'Australia/Sydney'); return { t: p.y + p.m + p.d + p.H + p.M, day: p.y + p.m + p.d, h: +p.H + (+p.M) / 60, kn: Number(kn), gust: g != null && g !== '' ? Number(g) : null, deg: d != null && d !== '' ? Number(d) : null }; };
+    const cur = pt(Date.now(), data.wlatest, data.wgust, data.avgbearing != null ? data.avgbearing : data.bearing);
+    const hist = Array.isArray(data.hist) ? data.hist.map(e => pt(new Date(e.t).getTime(), e.kn, e.g, e.d)).filter(o => isFinite(o.kn)) : [];
+    return hist.length ? hist : [cur];
   }
   return [];
 }
