@@ -58,7 +58,7 @@ WW.viewSessions = async function (app, el) {
   const spots = [...new Set(app.spots.map(s => s.name))];
   let h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><a class="btn" href="#upload">Upload GPS tracks</a><a class="btn alt" href="#today">Log a session (pick a spot)</a></p><div class="chips" role="group" aria-label="Show">' + [['mine', 'Mine'], ['all', 'Everyone']].map(([k, t]) =>
     '<button class="chip' + (view === k ? ' on' : '') + '" data-pref="sessView" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
-  h += '<div class="chips" role="group" aria-label="Sport">' + [['', 'All sports'], ['Windsurf', 'Windsurf'], ['Foil', 'Foil'], ['Kite', 'Kite'], ['SUP', 'SUP'], ['Surf', 'Surf']].map(([k, t]) =>
+  h += '<div class="chips" role="group" aria-label="Sport">' + [['', 'All sports'], ['Windsurf', 'Windsurf'], ['Foil', 'Foil'], ['Kite', 'Kite'], ['SUP', 'SUP'], ['Surf', 'Surf'], ['ProneFoil', 'Prone foil']].map(([k, t]) =>
     '<button class="chip' + (sport === k ? ' on' : '') + '" data-pref="sessSport" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
   h += '<label for="spotSel" class="small">Spot</label><select id="spotSel" style="margin:4px 0 14px"><option value="">All spots</option>' +
     spots.map(s => '<option' + (s === spot ? ' selected' : '') + ' value="' + esc(s) + '">' + esc(WW.spotFull(s)) + '</option>').join('') + '</select>';
@@ -166,7 +166,7 @@ WW.viewEditLog = async function (app, el, id) {
     (gps ? '<p class="small muted">Spot, start time and sport come from the GPS track, so they can\u2019t be changed here.</p>' : '') + '<form class="form" id="eForm" style="margin-top:10px">' +
     (gps ? '' : '<label for="eSpot">Spot</label><select id="eSpot">' + app.spots.map(s => '<option value="' + esc(s.name) + '"' + (s.name === log.location ? ' selected' : '') + '>' + esc(WW.spotFull(s.name)) + '</option>').join('') + '</select>' +
       '<label for="eStart">Started (local time)</label><input id="eStart" type="datetime-local" value="' + startLocal + '" required>' +
-      '<label for="eSport">Sport</label><select id="eSport">' + O.SPORTS.map(x => '<option' + (x === (log.sport || 'Windsurf') ? ' selected' : '') + '>' + x + '</option>').join('') + '</select>') +
+      '<label for="eSport">Sport</label><select id="eSport">' + O.SPORTS.map(x => '<option value="' + x + '"' + (x === (log.sport || 'Windsurf') ? ' selected' : '') + '>' + ((O.SPORT_NAME || {})[x] || x) + '</option>').join('') + '</select>') +
     '<label for="eEnd">Finished (time)</label><input id="eEnd" type="time" value="' + v0(log.session_end) + '">' +
     '<label for="eWind">Wind strength you had (kn)</label><input id="eWind" type="number" inputmode="decimal" min="0" max="80" value="' + v0(log.wind_obs) + '">' +
     '<label for="eWave">Wave size in metres</label><input id="eWave" type="number" inputmode="decimal" min="0" max="15" step="0.1" value="' + v0(log.wave_obs) + '">' +

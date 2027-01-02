@@ -2,7 +2,7 @@
 // Public to members: name, avatar, blurb, home breaks, sports, quiver, stats. Private (member_private, own only): weight band, lowest wind.
 (function () {
 const { esc } = WW;
-const SPORT_LABEL = { Windsurf: 'Sail', Kite: 'Kite', Foil: 'Foil', SUP: 'SUP', Surf: 'Surf' };
+const SPORT_LABEL = { Windsurf: 'Sail', Kite: 'Kite', Foil: 'Foil', SUP: 'SUP', Surf: 'Surf', ProneFoil: 'Prone foil' };
 const QUIVER_KINDS = [['sail', 'Sail (m²)'], ['board', 'Windsurf board (L)'], ['sup', 'SUP board'], ['surf', 'Surfboard'], ['other', 'Other']];
 const WEIGHT = ['under 75', '75-90', 'over 90'];
 const TINTS = [['#E1F5EE', '#085041'], ['#FAECE7', '#712B13'], ['#EEEDFE', '#3C3489'], ['#E6F1FB', '#0C447C'], ['#FBEAF0', '#72243E'], ['#EAF3DE', '#27500A']];
@@ -98,7 +98,7 @@ WW.viewMemberEdit = async function (app, el, id) {
     '<div class="who-text"><h2 style="font-size:22px;margin:0">Edit ' + esc(m.name) + '</h2><p class="small muted" style="margin:2px 0 0">Admin edit – their private details (weight, lowest wind) and alerts stay with them.</p></div></div>' +
     '<label for="aBlurb">About (shown to members, 300 characters)</label><textarea id="aBlurb" rows="3" maxlength="300">' + esc(m.blurb || '') + '</textarea>' +
     '<label>Home breaks</label><div class="chips" id="aHome">' + app.spots.map(s => '<button type="button" class="chip' + (home.has(s.name) ? ' on' : '') + '" data-v="' + esc(s.name) + '">' + esc(WW.spotName(s.name)) + '</button>').join('') + '</div>' +
-    '<label>Sports</label><div class="chips" id="aSports">' + ['Windsurf', 'Kite', 'Foil', 'SUP', 'Surf'].map(x => '<button type="button" class="chip' + (sports.has(x) ? ' on' : '') + '" data-v="' + x + '">' + SPORT_LABEL[x] + '</button>').join('') + '</div>' +
+    '<label>Sports</label><div class="chips" id="aSports">' + ['Windsurf', 'Kite', 'Foil', 'SUP', 'Surf', 'ProneFoil'].map(x => '<button type="button" class="chip' + (sports.has(x) ? ' on' : '') + '" data-v="' + x + '">' + SPORT_LABEL[x] + '</button>').join('') + '</div>' +
     '<label>Quiver</label><div id="aQuiver">' + q.map(qRow).join('') + '</div><button type="button" class="btn alt" id="aqAdd">+ Add gear</button>' +
     '<div id="aMsg"></div><p style="margin-top:12px"><button class="btn" id="aSave">Save</button> <a class="btn alt" href="#member-' + m.id + '">Cancel</a></p></div>';
   el.querySelectorAll('#aHome .chip, #aSports .chip').forEach(b => b.onclick = () => b.classList.toggle('on'));
@@ -136,7 +136,7 @@ WW.viewProfileEdit = async function (app, el, regionChips, signOut) {
     '<label for="avFile">Avatar / photo</label><input id="avFile" type="file" accept="image/*"><div id="avMsg"></div>' +
     '<label for="pBlurb">About you (shown to members, 300 characters)</label><textarea id="pBlurb" rows="3" maxlength="300">' + esc(me.blurb || '') + '</textarea>' +
     '<label>Home breaks</label><div class="chips" id="pHome">' + spots.map(s => '<button type="button" class="chip' + (home.has(s) ? ' on' : '') + '" data-v="' + esc(s) + '">' + esc(WW.spotName(s)) + '</button>').join('') + '</div>' +
-    '<label>Sports</label><div class="chips" id="pSports">' + ['Windsurf', 'Kite', 'Foil', 'SUP', 'Surf'].map(s => '<button type="button" class="chip' + (sports.has(s) ? ' on' : '') + '" data-v="' + s + '">' + SPORT_LABEL[s] + '</button>').join('') + '</div>' +
+    '<label>Sports</label><div class="chips" id="pSports">' + ['Windsurf', 'Kite', 'Foil', 'SUP', 'Surf', 'ProneFoil'].map(s => '<button type="button" class="chip' + (sports.has(s) ? ' on' : '') + '" data-v="' + s + '">' + SPORT_LABEL[s] + '</button>').join('') + '</div>' +
     '<label>Quiver</label><div id="pQuiver">' + q.map(qRow).join('') + '</div><button type="button" class="btn alt" id="qAdd">+ Add gear</button>' +
     '<div class="privbox"><b>Private – only you can see these</b><p class="small muted" style="margin:2px 0 8px">Used later to tailor ratings and sail suggestions to you.</p>' +
     '<label for="pWeight">Weight band (kg)</label><select id="pWeight"><option value="">Not set</option>' + WEIGHT.map(w => '<option' + (P.weight_band === w ? ' selected' : '') + '>' + w + '</option>').join('') + '</select>' +

@@ -49,16 +49,21 @@ async function load(app) {
   return (app.cache.kings = { boards: b.data || [], W: w.data || [], S: s.data || [] });
 }
 
-// Windsurf / SUP / Surf each get their own boards (speed boards are windsurf only)
-const SPORT_LABEL = { Windsurf: 'Sail', Foil: 'Foil', SUP: 'SUP', Surf: 'Surf' };
-const titleOf = (b, sp) => (b.titles && b.titles[sp]) || b.title;
-const sportsOf = b => (b.sports && b.sports.length ? b.sports : ['Windsurf']);
-const sportChips = (sp, list) => '<div class="chips" role="group" aria-label="Sport">' + (list || ['Windsurf', 'Foil', 'SUP', 'Surf']).map(k => '<button class="chip' + (sp === k ? ' on' : '') + '" data-pref="kingSport" data-val="' + k + '">' + SPORT_LABEL[k] + '</button>').join('') + '</div>';
-const bySport = (rows, sp) => rows.filter(x => (x.sport || 'Windsurf') === sp);
+// Each sport gets its own boards (speed boards are windsurf only), plus two King of Kings groups (Kev 2 Jan 2027):
+// Wind = Sail + Foil (wing) + Kite, Surf = SUP + Surf + Prone foil – every craft in the group ranked together.
+const SPORT_LABEL = { Windsurf: 'Sail', Foil: 'Foil', Kite: 'Kite', SUP: 'SUP', Surf: 'Surf', ProneFoil: 'Prone foil', WIND: '👑 Wind', SURF: '👑 Surf' };
+const GROUP = { WIND: ['Windsurf', 'Foil', 'Kite'], SURF: ['SUP', 'Surf', 'ProneFoil'] };
+const SPORTS = ['Windsurf', 'Foil', 'Kite', 'SUP', 'Surf', 'ProneFoil'];
+const isGroup = sp => !!GROUP[sp];
+const titleOf = (b, sp) => isGroup(sp) ? 'King of Kings · ' + (sp === 'WIND' ? 'Wind' : 'Surf') : (b.titles && b.titles[sp]) || b.title;
+const sportsOf = b => (b.sports && b.sports.length ? b.sports : ['Windsurf']).slice().sort((x, y) => SPORTS.indexOf(x) - SPORTS.indexOf(y));
+const runs = (b, sp) => isGroup(sp) ? GROUP[sp].some(s => sportsOf(b).includes(s)) : sportsOf(b).includes(sp);
+const sportChips = (sp, list) => '<div class="chips" role="group" aria-label="Sport">' + (list || ['WIND', 'SURF'].concat(SPORTS)).map(k => '<button class="chip' + (sp === k ? ' on' : '') + '" data-pref="kingSport" data-val="' + k + '">' + SPORT_LABEL[k] + '</button>').join('') + '</div>';
+const bySport = (rows, sp) => rows.filter(x => isGroup(sp) ? GROUP[sp].includes(x.sport || 'Windsurf') : (x.sport || 'Windsurf') === sp);
 // Season crowns for profile cards: {riderLower: ['Title (Sport)', ...]} – the King points leader of each board
 WW.kingsCrowns = async function (app) {
   const all = await load(app), res = {};
-  ['Windsurf', 'Foil', 'SUP', 'Surf'].forEach(sp => {
+  SPORTS.forEach(sp => {
     const W = bySport(all.W, sp), S = bySport(all.S, sp);
     all.boards.filter(b => sportsOf(b).includes(sp) && b.kind !== 'Speed').forEach(b => {
       const top = compute(b, W, S, 'season').out[0][1][0]; if (!top) return;
@@ -75,8 +80,8 @@ const who = (app, name, size, gold) => {
 WW.viewKings = async function (app, el) {
   if (WW.loadMembers) await WW.loadMembers(app);
   const all = await load(app), sp = app.pref('kingSport', 'Windsurf'), W = bySport(all.W, sp), S = bySport(all.S, sp);
-  const boards = all.boards.filter(b => sportsOf(b).includes(sp) && (sp === 'Windsurf' || b.kind !== 'Speed'));
-  let h = '<div class="kings-hero"><h2>Kings of the breaks</h2><p>King points: every wave scores 5 + 1 per 10 m + 5 per turn. A session counts its best 3 waves. Season runs September to April.</p></div>' + sportChips(sp);
+  const boards = all.boards.filter(b => runs(b, sp) && (sp === 'Windsurf' || sp === 'WIND' || b.kind !== 'Speed'));
+  let h = '<div class="kings-hero"><h2>' + (isGroup(sp) ? 'King of Kings · ' + (sp === 'WIND' ? 'Wind' : 'Surf') : 'Kings of the breaks') + '</h2><p>' + (isGroup(sp) ? 'Every craft ranked together: ' + GROUP[sp].map(s => SPORT_LABEL[s]).join(', ') + '. ' : '') + 'King points: every wave scores 5 + 1 per 10 m + 5 per turn. A session counts its best 3 waves. Season runs September to April.</p></div>' + sportChips(sp);
   h += boards.map(b => {
     const { lead, leader } = compute(b, W, S, 'all');
     const av = leader ? who(app, leader, 36, true).av : '';
@@ -87,12 +92,13 @@ WW.viewKings = async function (app, el) {
 
 WW.viewKing = async function (app, el, name) {
   if (WW.loadMembers) await WW.loadMembers(app);
-  const all = await load(app), boards = all.boards, b0 = boards.find(x => x.name === name), ok = b0 ? sportsOf(b0) : ['Windsurf'];
+  const all = await load(app), boards = all.boards, b0 = boards.find(x => x.name === name);
+  const ok = b0 ? ['WIND', 'SURF'].filter(g => runs(b0, g) && (g === 'WIND' || b0.kind !== 'Speed')).concat(sportsOf(b0)) : ['Windsurf'];
   const sp = ok.includes(app.pref('kingSport', 'Windsurf')) ? app.pref('kingSport', 'Windsurf') : ok[0], W = bySport(all.W, sp), S = bySport(all.S, sp);
   const b = boards.find(x => x.name === name); if (!b) { el.innerHTML = '<p class="msg err">Board not found.</p>'; return; }
   const p = app.pref('kingPeriod', 'season'), { out } = compute(b, W, S, p);
   const medal = i => '<span class="m' + (i === 1 ? ' s' : i === 2 ? ' b' : i > 2 ? ' o' : '') + '">' + (i + 1) + '</span>';
-  let h = '<p><a href="#kings">‹ Kings</a></p><div class="kings-hero"><div class="small" style="letter-spacing:.1em;text-transform:uppercase;color:#9DB4C4">' + esc(WW.spotFull(b.name)) + '</div><h2>' + esc(titleOf(b, sp)) + (sp !== 'Windsurf' ? ' · ' + SPORT_LABEL[sp] : '') + '</h2></div>' + (ok.length > 1 ? sportChips(sp, ok) : '');
+  let h = '<p><a href="#kings">‹ Kings</a></p><div class="kings-hero"><div class="small" style="letter-spacing:.1em;text-transform:uppercase;color:#9DB4C4">' + esc(WW.spotFull(b.name)) + '</div><h2>' + esc(titleOf(b, sp)) + (sp !== 'Windsurf' && !isGroup(sp) ? ' · ' + SPORT_LABEL[sp] : '') + '</h2>' + (isGroup(sp) ? '<div class="small" style="color:#9DB4C4">' + esc(b.title) + ' · ' + GROUP[sp].map(s => SPORT_LABEL[s]).join(' + ') + '</div>' : '') + '</div>' + (ok.length > 1 ? sportChips(sp, ok) : '');
   h += '<div class="chips" role="group" aria-label="Period">' + [['season', 'This season'], ['month', 'This month'], ['all', 'All-time']].map(([k, t]) => '<button class="chip' + (p === k ? ' on' : '') + '" data-pref="kingPeriod" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
   h += '<p class="small muted" style="margin:-6px 0 12px">' + esc(period(p).label) + '</p>';
   h += out.map(([t, rows]) => '<div class="board"><h3>' + t + '</h3>' + (rows.length ? rows.map((x, i) => { const u = who(app, x.who, 34, i === 0), href = x.wk ? '#wave-' + encodeURIComponent(x.wk) : u.href, tag = href ? 'a' : 'div';

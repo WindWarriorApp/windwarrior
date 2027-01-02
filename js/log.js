@@ -4,9 +4,10 @@ const { esc, r, dir, band } = WW;
 const SAILS = ['6.2m', '5.7m', '5.5m', '5.3m', '5.0m', '4.7m', '4.5m', '4.2m', '4.0m'];
 const BOARDS = ['115L +', '112L', '110L', '105L', '100L', '98L', '94L', '90L', '88L', '85L', '80L', '75L'];
 const TYPES = ['Wave Board | Quad', 'Wave Board | Thruster', 'Wave Board | Old Skool Single', 'FSW | Quad', 'FSW | Thruster', 'Freestyle', 'Slalom', 'Speed Machine'];
-const SPORTS = ['Windsurf', 'Foil', 'Kite', 'SUP', 'Surf'];
+const SPORTS = ['Windsurf', 'Foil', 'Kite', 'SUP', 'Surf', 'ProneFoil'];
+const SPORT_NAME = { Windsurf: 'Windsurf (sail)', Foil: 'Foil (wing)', Kite: 'Kite', SUP: 'SUP', Surf: 'Surf', ProneFoil: 'Prone foil (tow / prone)' };
 const opts = (list, sel) => '<option value=""></option>' + list.map(v => '<option' + (v === sel ? ' selected' : '') + '>' + esc(v) + '</option>').join('');
-WW.logOpts = { SAILS, BOARDS, TYPES, SPORTS, opts };
+WW.logOpts = { SAILS, BOARDS, TYPES, SPORTS, opts, SPORT_NAME };
 
 WW.viewDay = async function (app, el, name) {
   const s = app.spots.find(x => x.name === name); if (!s) { el.innerHTML = '<p class="msg err">Spot not found.</p>'; return; }
@@ -44,7 +45,7 @@ WW.viewLog = function (app, el, name) {
   el.innerHTML = '<p><a href="#day-' + encodeURIComponent(name) + '">‹ ' + esc(WW.spotFull(name)) + '</a></p><div class="card"><h2 style="font-size:22px">Log a session · ' + esc(WW.spotFull(name)) + '</h2>' +
     '<form class="form" id="logForm" style="margin-top:10px">' +
     '<label for="lStart">Started (' + esc(s.tz.split('/')[1]) + ' time)</label><input id="lStart" type="datetime-local" value="' + nowLocal + '" required>' +
-    '<label for="lSport">Sport</label><select id="lSport">' + SPORTS.map(v => '<option' + (v === app.pref('lastSport', 'Windsurf') ? ' selected' : '') + '>' + v + '</option>').join('') + '</select>' +
+    '<label for="lSport">Sport</label><select id="lSport">' + SPORTS.map(v => '<option value="' + v + '"' + (v === app.pref('lastSport', 'Windsurf') ? ' selected' : '') + '>' + SPORT_NAME[v] + '</option>').join('') + '</select>' +
     '<label for="lEnd">Finished (time)</label><input id="lEnd" type="time">' +
     '<label for="lWind">Wind strength you had (kn)</label><input id="lWind" type="number" inputmode="decimal" min="0" max="80">' +
     '<label for="lWave">Wave size in metres</label><input id="lWave" type="number" inputmode="decimal" min="0" max="15" step="0.1">' +
@@ -146,7 +147,7 @@ WW.viewUpload = async function (app, el) {
   const { data } = await app.sb.from('track_uploads').select('upload_id,track_file,uploaded_at,status').eq('uploaded_by', me).order('uploaded_at', { ascending: false }).limit(50);
   el.innerHTML = '<p><a href="#sessions">‹ Sessions</a></p><div class="card"><h2 style="font-size:22px">Upload GPS tracks</h2>' +
     '<p class="muted">Upload one session, or your whole history in one go. The cruncher finds each sailing session, works out the spot, and counts your waves, speeds and gybes.</p>' + WW.howTo +
-    '<form class="form" id="upForm"><label for="upSport">Sport</label><select id="upSport"><option value="">From the watch (windsurf unless it says SUP / surf)</option>' + SPORTS.map(v => '<option' + (v === app.pref('upSport', '') ? ' selected' : '') + '>' + v + '</option>').join('') + '</select><label for="upFiles">Track files</label><input id="upFiles" type="file" multiple accept=".gpx,.fit,.tcx,.zip,.gz" required><div id="upMsg"></div><button class="btn" type="submit">Upload</button></form></div>' +
+    '<form class="form" id="upForm"><label for="upSport">Sport</label><select id="upSport"><option value="">From the watch / file name (windsurf unless it says foil, kite, SUP or surf)</option>' + SPORTS.map(v => '<option value="' + v + '"' + (v === app.pref('upSport', '') ? ' selected' : '') + '>' + SPORT_NAME[v] + '</option>').join('') + '</select><label for="upFiles">Track files</label><input id="upFiles" type="file" multiple accept=".gpx,.fit,.tcx,.zip,.gz" required><div id="upMsg"></div><button class="btn" type="submit">Upload</button></form></div>' +
     '<h3 class="day-head">MY UPLOADS</h3><div class="list">' + ((data || []).length ? data.map(u => '<div class="item"><div class="main"><div class="t">' + esc(String(u.track_file || '').split('/').pop().replace(/^[0-9a-f-]{36}_/, '')) + '</div><div class="d">' + esc(u.status || '') + '</div></div><span class="small muted">' + (u.uploaded_at ? WW.dmy(u.uploaded_at, 'Australia/Perth') : '') + '</span></div>').join('') : '<p class="empty">No uploads yet.</p>') + '</div>';
   document.getElementById('upForm').onsubmit = async e => {
     e.preventDefault();
