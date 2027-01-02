@@ -315,7 +315,7 @@ WW.liveChart = function (spot, F, L) {
 };
 
 WW.dayChart = function (spot, F, M, d, rating) {
-  const W = 340, H = 214, o = d * 24, bx = h => 20 + h * 13, by = k => 186 - Math.min(k, 36) * 4.6, sy = m => 186 - Math.min(m, 3.5) * (146 / 3.5);
+  const W = 340, H = 226, o = d * 24, bx = h => 20 + h * 13, by = k => 186 - Math.min(k, 36) * 4.6, sy = m => 186 - Math.min(m, 3.5) * (146 / 3.5);
   const [sr, ss] = sun(F, d);
   let s = svgOpen(W, H, WW.spotName(spot.name) + ' hourly wind, swell and tide');
   s += '<rect x="18" y="16" width="' + (sr * 13).toFixed(1) + '" height="170" fill="#EEF0F4"/><rect x="' + bx(ss).toFixed(1) + '" y="16" width="' + Math.max(0, bx(24) - bx(ss) - 2).toFixed(1) + '" height="170" fill="#EEF0F4"/>';
@@ -342,7 +342,12 @@ WW.dayChart = function (spot, F, M, d, rating) {
     s += '<path d="' + sl.map((v, h) => (h ? 'L' : 'M') + (bx(h) + 5.5) + ' ' + (150 - (v || 0) * 120).toFixed(1)).join(' ') + '" fill="none" stroke="#5A62C4" stroke-width="1.4" stroke-dasharray="4 3"/>';
     s += [0.5, 1, 1.5, 2, 2.5, 3, 3.5].map(m => '<text x="338" y="' + (sy(m) + 3).toFixed(1) + '" font-size="7.5" fill="#3B6E8F" stroke="#fff" stroke-width="2.2" paint-order="stroke" text-anchor="end">' + m + 'm</text>').join('');
   }
-  [0, 3, 6, 9, 12, 15, 18, 21].forEach(h => { s += '<text x="' + (bx(h) + 5.5) + '" y="200" font-size="8" fill="#6B7480" text-anchor="middle">' + String(h).padStart(2, '0') + 'h</text>'; });
+  // hourly wind direction under the bars (arrow points where the wind blows to; grey = no-go direction)
+  Dd.forEach((g, h) => {
+    if (g == null) return; const cx = bx(h) + 5.5, ok = dirScore(spot, g) > 0;
+    s += arrow(cx, 194, g, ok ? '#1B1F24' : '#9AA1AB', 0.75) + '<text x="' + cx.toFixed(1) + '" y="205" font-size="5.6" fill="' + (ok ? '#4A525C' : '#9AA1AB') + '" text-anchor="middle">' + dir(g) + '</text>';
+  });
+  [0, 3, 6, 9, 12, 15, 18, 21].forEach(h => { s += '<text x="' + (bx(h) + 5.5) + '" y="219" font-size="8" fill="#6B7480" text-anchor="middle">' + String(h).padStart(2, '0') + 'h</text>'; });
   return s + '</svg>';
 };
 
