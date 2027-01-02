@@ -55,7 +55,7 @@ const SPORT_LABEL = { Windsurf: 'Sail', Foil: 'Foil', Kite: 'Kite', SUP: 'SUP', 
 const GROUP = { WIND: ['Windsurf', 'Foil', 'Kite'], SURF: ['SUP', 'Surf', 'ProneFoil'] };
 const SPORTS = ['Windsurf', 'Foil', 'Kite', 'SUP', 'Surf', 'ProneFoil'];
 const isGroup = sp => !!GROUP[sp];
-const titleOf = (b, sp) => isGroup(sp) ? 'King of Kings · ' + (sp === 'WIND' ? 'Wind' : 'Surf') : (b.titles && b.titles[sp]) || b.title;
+const titleOf = (b, sp) => isGroup(sp) ? b.title : (b.titles && b.titles[sp]) || b.title;   // King of Kings keeps the break's own title (heading says King of Kings)
 const sportsOf = b => (b.sports && b.sports.length ? b.sports : ['Windsurf']).slice().sort((x, y) => SPORTS.indexOf(x) - SPORTS.indexOf(y));
 const runs = (b, sp) => isGroup(sp) ? GROUP[sp].some(s => sportsOf(b).includes(s)) : sportsOf(b).includes(sp);
 const sportChips = (sp, list) => '<div class="chips" role="group" aria-label="Sport">' + (list || ['WIND', 'SURF'].concat(SPORTS)).map(k => '<button class="chip' + (sp === k ? ' on' : '') + '" data-pref="kingSport" data-val="' + k + '">' + SPORT_LABEL[k] + '</button>').join('') + '</div>';
@@ -98,7 +98,7 @@ WW.viewKing = async function (app, el, name) {
   const b = boards.find(x => x.name === name); if (!b) { el.innerHTML = '<p class="msg err">Board not found.</p>'; return; }
   const p = app.pref('kingPeriod', 'season'), { out } = compute(b, W, S, p);
   const medal = i => '<span class="m' + (i === 1 ? ' s' : i === 2 ? ' b' : i > 2 ? ' o' : '') + '">' + (i + 1) + '</span>';
-  let h = '<p><a href="#kings">‹ Kings</a></p><div class="kings-hero"><div class="small" style="letter-spacing:.1em;text-transform:uppercase;color:#9DB4C4">' + esc(WW.spotFull(b.name)) + '</div><h2>' + esc(titleOf(b, sp)) + (sp !== 'Windsurf' && !isGroup(sp) ? ' · ' + SPORT_LABEL[sp] : '') + '</h2>' + (isGroup(sp) ? '<div class="small" style="color:#9DB4C4">' + esc(b.title) + ' · ' + GROUP[sp].map(s => SPORT_LABEL[s]).join(' + ') + '</div>' : '') + '</div>' + (ok.length > 1 ? sportChips(sp, ok) : '');
+  let h = '<p><a href="#kings">‹ Kings</a></p><div class="kings-hero"><div class="small" style="letter-spacing:.1em;text-transform:uppercase;color:#9DB4C4">' + esc(WW.spotFull(b.name)) + '</div><h2>' + esc(titleOf(b, sp)) + (sp !== 'Windsurf' && !isGroup(sp) ? ' · ' + SPORT_LABEL[sp] : '') + '</h2>' + (isGroup(sp) ? '<div class="small" style="color:#E9B949;font-weight:700">👑 King of Kings · ' + (sp === 'WIND' ? 'Wind' : 'Surf') + ' – ' + GROUP[sp].map(s => SPORT_LABEL[s]).join(' + ') + '</div>' : '') + '</div>' + (ok.length > 1 ? sportChips(sp, ok) : '');
   h += '<div class="chips" role="group" aria-label="Period">' + [['season', 'This season'], ['month', 'This month'], ['all', 'All-time']].map(([k, t]) => '<button class="chip' + (p === k ? ' on' : '') + '" data-pref="kingPeriod" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
   h += '<p class="small muted" style="margin:-6px 0 12px">' + esc(period(p).label) + '</p>';
   h += out.map(([t, rows]) => '<div class="board"><h3>' + t + '</h3>' + (rows.length ? rows.map((x, i) => { const u = who(app, x.who, 34, i === 0), href = x.wk ? '#wave-' + encodeURIComponent(x.wk) : u.href, tag = href ? 'a' : 'div';
