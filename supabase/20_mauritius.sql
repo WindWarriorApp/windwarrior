@@ -28,3 +28,15 @@ on conflict (spot) do update set bounds = excluded.bounds, map_image = excluded.
 insert into public.boards (name, title, kind, sort, region, sports) values ('Platin Rouge', 'King of Platin Rouge', 'Waves', 41, 'Mauritius', '{Windsurf,Foil,Surf}')
 on conflict (name) do update set region = excluded.region, sports = excluded.sports, sort = excluded.sort;
 select public.ww_fetch('forecast') as forecast_queued;
+
+-- One Eye (Kev 2 Jan): take-off on the long left below Pointe Sud Ouest, 20°27'57.36"S 57°18'08.84"E.
+insert into public.spots (name, region, kind, lat, lon, fc_lat, fc_lon, marine_lat, marine_lon, tz, cell, facing, tide_offset, sort, options, rules_notes, active)
+values ('One Eye', 'Mauritius', 'Ocean', -20.465933, 57.302456, -20.465933, 57.302456, -20.465933, 57.302456,
+  'Indian/Mauritius', 'sea', 250, 0, 42, '{}', 'Le Morne, Pointe Sud Ouest. Long left along the western reef. Stand-in facing rules (reef faces ~250°) – locals to confirm.', true)
+on conflict (name) do update set lat = excluded.lat, lon = excluded.lon, fc_lat = excluded.fc_lat, fc_lon = excluded.fc_lon,
+  marine_lat = excluded.marine_lat, marine_lon = excluded.marine_lon, region = excluded.region, tz = excluded.tz, facing = excluded.facing, sort = excluded.sort, rules_notes = excluded.rules_notes;
+insert into public.spot_maps (spot, bounds, map_image) values ('One Eye', '-20.457733,-20.477178,57.291465,57.316685', 'one-eye.jpg')
+on conflict (spot) do update set bounds = excluded.bounds, map_image = excluded.map_image;
+insert into public.boards (name, title, kind, sort, region, sports) values ('One Eye', 'King of One Eye', 'Waves', 42, 'Mauritius', '{Windsurf,Foil,Surf}')
+on conflict (name) do update set region = excluded.region, sports = excluded.sports, sort = excluded.sort;
+select public.ww_fetch('forecast') as forecast_queued;
