@@ -4,7 +4,7 @@ const { esc, r, dir, band } = WW;
 const SAILS = ['6.2m', '5.7m', '5.5m', '5.3m', '5.0m', '4.7m', '4.5m', '4.2m', '4.0m'];
 const BOARDS = ['115L +', '112L', '110L', '105L', '100L', '98L', '94L', '90L', '88L', '85L', '80L', '75L'];
 const TYPES = ['Wave Board | Quad', 'Wave Board | Thruster', 'Wave Board | Old Skool Single', 'FSW | Quad', 'FSW | Thruster', 'Freestyle', 'Slalom', 'Speed Machine'];
-const SPORTS = ['Windsurf', 'Foil', 'SUP', 'Surf'];
+const SPORTS = ['Windsurf', 'Foil', 'Kite', 'SUP', 'Surf'];
 const opts = (list, sel) => '<option value=""></option>' + list.map(v => '<option' + (v === sel ? ' selected' : '') + '>' + esc(v) + '</option>').join('');
 WW.logOpts = { SAILS, BOARDS, TYPES, SPORTS, opts };
 

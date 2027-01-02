@@ -419,12 +419,17 @@ function paddleRides(points, face, sport) {
   var lS = 0, lM = 0; rides.forEach(function (r) { lS = Math.max(lS, r.s); lM = Math.max(lM, r.m); });
   return { waves: rides.length, longestS: lS, longestM: lM, rides: rides };
 }
-// Sport of an activity: the rider's choice wins; else the watch / Strava type if it says SUP or surf; else windsurf.
+// Sport of an activity: the rider's choice wins; else the watch / Strava type or file name (kite, foil, SUP, surf); else windsurf.
 function sportOf(trk, chosen) {
-  if (chosen === 'SUP' || chosen === 'Surf' || chosen === 'Windsurf' || chosen === 'Foil') return chosen;   // Foil = wing / tow / prone foil (2 Jan 2027)
+  if (['Windsurf', 'Foil', 'Kite', 'SUP', 'Surf'].indexOf(chosen) >= 0) return chosen;   // Foil = wing / tow / prone foil, Kite added 2 Jan 2027
   if (trk.sportCode === 37) return 'SUP';
   if (trk.sportCode === 38) return 'Surf';
+  if (trk.sportCode === 44) return 'Kite';
   var t = String(trk.type || '') + ' ' + String(trk.hint || '');
+  if (/kite/i.test(t)) return 'Kite';
+  var nm = String(trk.hint || '');                                                    // the activity / file name says more than the watch type
+  if (/foil/i.test(nm) && !/wind ?foil|windsurf/i.test(nm)) return 'Foil';            // wing / tow / prone foil (a windsurf foil stays Windsurf)
+  if (/\b(wing|tow|prone|pump)[ -]?foil|wingfoil/i.test(String(trk.type || ''))) return 'Foil';
   if (/stand ?up ?paddl|standuppaddl|\bSUP\b|paddleboard/i.test(t)) return 'SUP';
   if (/surf/i.test(t) && !/wind|kite/i.test(t)) return 'Surf';
   return 'Windsurf';
