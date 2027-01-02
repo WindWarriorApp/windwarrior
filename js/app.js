@@ -140,6 +140,23 @@ async function viewNews() {
   });
 }
 
+// "Last seen" check-in (Kev 2 Jan 2027): when the app opens or comes back on screen, at most every 10 min per device.
+// Records only the time and the kind of device (e.g. "iPhone · Home Screen"); admins see it on Member activity.
+function deviceLabel() {
+  const ua = navigator.userAgent, home = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const os = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Computer';
+  const br = /Edg\//.test(ua) ? 'Edge' : /CriOS|Chrome\//.test(ua) ? 'Chrome' : /FxiOS|Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'browser';
+  return os + ' · ' + (home ? 'Home Screen' : br);
+}
+function seen() {
+  if (!app.member) return;
+  let last = 0; try { last = +localStorage.getItem('wwSeenAt') || 0; } catch (e) {}
+  if (Date.now() - last < 10 * 60e3) return;
+  try { localStorage.setItem('wwSeenAt', String(Date.now())); } catch (e) {}
+  sb.rpc('ww_seen', { p_device: deviceLabel() }).then(() => {}, () => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') seen(); });
+
 // Admin: who has signed in and what they've done (rpc ww_member_activity – admins only, checked in the database too)
 async function viewActivity() {
   if (!WW.isAdmin(app)) { view.innerHTML = '<p class="msg err">Admins only.</p>'; return; }
@@ -148,14 +165,17 @@ async function viewActivity() {
   await WW.loadMembers(app);
   const when = t => t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '–';
   const ago = t => { if (!t) return ''; const h = (Date.now() - new Date(t)) / 36e5; return h < 1 ? 'just now' : h < 24 ? Math.round(h) + ' h ago' : Math.round(h / 24) + ' d ago'; };
-  const rows = data || [], inN = rows.filter(r => r.last_sign_in).length, pushN = rows.filter(r => r.devices).length;
-  view.innerHTML = '<div class="card"><h2 style="font-size:20px;margin-top:0">Member activity</h2><p class="small muted" style="margin:0">' + inN + ' of ' + rows.length + ' members have signed in · ' + pushN + ' with notifications on. Admins only.</p></div>' +
+  const rows = (data || []).slice().sort((x, y) => (new Date(y.last_seen || y.last_sign_in || 0)) - (new Date(x.last_seen || x.last_sign_in || 0)) || String(x.name).localeCompare(y.name));
+  const inN = rows.filter(r => r.last_sign_in).length, pushN = rows.filter(r => r.devices).length, wk = rows.filter(r => r.days_7).length;
+  view.innerHTML = '<div class="card"><h2 style="font-size:20px;margin-top:0">Member activity</h2><p class="small muted" style="margin:0">' + inN + ' of ' + rows.length + ' members have signed in · ' + wk + ' active in the last 7 days · ' + pushN + ' with notifications on. Admins only.</p><p class="small muted" style="margin:6px 0 0">“Last seen” started 2 Jan 2027 – earlier visits aren’t counted.</p></div>' +
     rows.map(r => { const m = (app.members && app.members.byId[r.member_id]) || { name: r.name };
       const bits = [r.sessions ? r.sessions + ' session' + (r.sessions === 1 ? '' : 's') + (r.gps_sessions ? ' (' + r.gps_sessions + ' GPS)' : '') : null, r.uploads ? r.uploads + ' upload' + (r.uploads === 1 ? '' : 's') + ' · last ' + when(r.last_upload) : null,
         r.news_posts ? r.news_posts + ' news post' + (r.news_posts === 1 ? '' : 's') : null, r.alerts ? r.alerts + ' alert' + (r.alerts === 1 ? '' : 's') + ' set' : null, r.devices ? '🔔 ' + esc(r.device_list || 'notifications on') : null, r.profile_done ? 'profile started' : null].filter(Boolean);
       return '<a class="card" href="#member-' + r.member_id + '" style="display:flex;gap:12px;align-items:flex-start;color:inherit;text-decoration:none">' + WW.avatarHTML(m, 40) +
         '<div style="flex:1;min-width:0"><b>' + esc(r.name || '') + '</b>' + (r.role && r.role !== 'member' ? ' <span class="small muted">· ' + (r.role === 'super' ? 'super admin' : 'admin') + '</span>' : '') +
-        '<div class="small">' + (r.last_sign_in ? 'Last signed in ' + when(r.last_sign_in) + ' <span class="muted">(' + ago(r.last_sign_in) + ')</span>' : '<span class="muted">Not signed in yet</span>') + '</div>' +
+        (r.last_seen ? '<div class="small">👀 Last seen ' + when(r.last_seen) + ' <span class="muted">(' + ago(r.last_seen) + (r.seen_device ? ' · ' + esc(r.seen_device) : '') + ')</span></div>' +
+          '<div class="small muted">Active ' + r.days_7 + ' of the last 7 days · ' + r.days_30 + ' of 30</div>' : '') +
+        '<div class="small' + (r.last_seen ? ' muted' : '') + '">' + (r.last_sign_in ? 'Last signed in ' + when(r.last_sign_in) + (r.last_seen ? '' : ' <span class="muted">(' + ago(r.last_sign_in) + ')</span>') : '<span class="muted">Not signed in yet</span>') + '</div>' +
         (r.first_sign_in && r.first_sign_in !== r.last_sign_in ? '<div class="small muted">First sign-in ' + when(r.first_sign_in) + '</div>' : '') +
         (bits.length ? '<div class="small muted" style="margin-top:4px">' + bits.join(' · ') + '</div>' : '') + '</div></a>'; }).join('');
 }
@@ -230,6 +250,7 @@ async function render() {
     document.getElementById('so3').onclick = signOut; return;
   }
   const al = document.getElementById('admLink'); if (al) al.hidden = !WW.isAdmin(app);
+  seen();
   tabs.hidden = false;
   if (!app.loadedAt || Date.now() - app.loadedAt > 10 * 60e3) { view.innerHTML = '<p class="loading">Loading forecasts…</p>'; await loadCore(); }
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
