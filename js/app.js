@@ -117,8 +117,14 @@ async function viewNews() {
   const signed = {};
   if (paths.length) { const { data: u } = await sb.storage.from('photos').createSignedUrls(paths, 6 * 3600); (u || []).forEach(x => { if (x.signedUrl) signed[x.path] = x.signedUrl; }); }
   const pics = n => String(n.photo_url || '').split('|').filter(Boolean).map(x => x.startsWith('sb:') ? signed[x.slice(3)] : 'assets/news/' + x.split('/').pop()).filter(Boolean)
-    .map(src => '<img src="' + esc(src) + '" alt="' + esc(n.title) + '" style="width:100%;border-radius:12px;margin-top:10px" onerror="this.remove()">').join('');
-  view.innerHTML = (data && data.length ? data.map(n => '<article class="card"><h2 style="font-size:20px">' + esc(n.title) + '</h2><div class="small muted">' + esc(n.posted_by || '') + (n.posted_at ? ' · ' + WW.dmy(n.posted_at, 'Australia/Perth') : '') + '</div>' + pics(n) + '<p style="white-space:pre-line">' + esc(n.body) + '</p></article>').join('') : '<p class="empty">No news yet.</p>');
+    .map(src => '<img src="' + esc(src) + '" alt="' + esc(n.title) + '" style="width:100%;border-radius:12px;margin-top:10px" onerror="this.remove()">');
+  // a line "[[photo]]" in the body places the next photo there; any photos left over go above the text
+  const post = n => {
+    const im = pics(n), parts = String(n.body || '').split(/\n?\[\[photo\]\]\n?/);
+    const k = Math.min(parts.length - 1, im.length), top = im.slice(0, im.length - k), inl = im.slice(im.length - k);
+    return top.join('') + parts.map((t, i) => (t ? '<p style="white-space:pre-line">' + esc(t) + '</p>' : '') + (inl[i] || '')).join('');
+  };
+  view.innerHTML = (data && data.length ? data.map(n => '<article class="card"><h2 style="font-size:20px">' + esc(n.title) + '</h2><div class="small muted">' + esc(n.posted_by || '') + (n.posted_at ? ' · ' + WW.dmy(n.posted_at, 'Australia/Perth') : '') + '</div>' + post(n) + '</article>').join('') : '<p class="empty">No news yet.</p>');
 }
 
 function viewProfile() { return WW.viewProfileEdit(app, view, regionChips, signOut); }
