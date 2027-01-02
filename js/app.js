@@ -39,7 +39,7 @@ function regionChips() {
 function spotCard(s, d) {
   const f = F(s.name), m = Mr(s.name); if (!f) return '';
   const rt = WW.rate(s, f, d, m) || {}, L = d === 0 ? WW.live(s, app.fc) : null, nm = WW.spotName(s.name);
-  let h = '<article class="card"><div class="spot-head"><img src="assets/logo-sm.png" alt=""><div>';
+  let h = '<article class="card" id="card-' + encodeURIComponent(s.name) + '"><div class="spot-head"><img src="assets/logo-sm.png" alt=""><div>';
   if (L) h += '<div class="est">EST. ' + WW.r(L.kn) + ' KN ' + WW.dir(L.deg) + (L.gust != null ? ' · ' + WW.r(L.gust) + ' GUST' : '') + ' (' + WW.ampm(L.h).toUpperCase() + ')</div>';
   h += '<h2 class="spot-name">' + esc(nm) + '</h2><div class="small muted">' + esc(AREA_OR(s)) + (s.kind && s.kind !== 'Ocean' ? ' · ' + esc(s.kind.toLowerCase()) : '') + '</div>';
   h += '<div class="rating" aria-label="Predictor rating ' + rt.stars + ' out of 5">' + WW.hands(rt.stars) + '</div></div></div>';
@@ -56,11 +56,13 @@ function spotCard(s, d) {
   return h;
 }
 
-function viewToday() {
+function viewToday(focus) {
   const r = app.region(), list = app.spots.filter(s => s.region === r && F(s.name));
   const upd = Object.values(app.fc).filter(x => x.feed === 'wind').map(x => x.fetched_at).sort().pop();
   view.innerHTML = regionChips() + (r === 'Cervantes' ? WW.buoyStrip(app.fc) : '') + (list.length ? list.map(s => spotCard(s, 0)).join('') : '<p class="empty">Forecasts are loading – try again in a minute.</p>') +
     (upd ? '<p class="small muted" style="text-align:center">Forecast updated ' + new Date(upd).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + ' · model data, Open-Meteo · live gauges, BOM</p>' : '');
+  const c = focus && document.getElementById('card-' + encodeURIComponent(focus));   // #today-<spot>: jump to that spot's card
+  if (c) requestAnimationFrame(() => { c.scrollIntoView({ block: 'start' }); c.classList.add('focus'); setTimeout(() => c.classList.remove('focus'), 2500); });
 }
 
 function viewWeek() {
@@ -102,7 +104,7 @@ function viewHome() {
     '<div class="brand"><img src="assets/logo-sm.png" alt="WindWarrior logo"><div><div class="app-name">WindWarrior</div><div class="app-sub">Forecast Tracker</div></div></div>' +
     '<div class="blurb"><b style="color:#fff">G’day ' + esc((app.member && app.member.name) || '') + ',</b> Welcome to the new look WindWarrior App, a purpose built members only Forecasts and Conditions Predictor that now features live wind, your GPS sessions and Leaderboard for every break.</div></div>';
   h += regionChips();
-  if (best) h += '<a class="item" href="#today"><div class="main"><div class="t">Best today: ' + esc(WW.spotFull(best.s.name)) + '</div><div class="d">' + esc(WW.peak(F(best.s.name), Mr(best.s.name), 0, best.s)) + '</div></div><div class="rating">' + WW.hands(best.rt.stars) + '</div></a>';
+  if (best) h += '<a class="item" href="#today-' + encodeURIComponent(best.s.name) + '"><div class="main"><div class="t">Best today: ' + esc(WW.spotFull(best.s.name)) + '</div><div class="d">' + esc(WW.peak(F(best.s.name), Mr(best.s.name), 0, best.s)) + '</div></div><div class="rating">' + WW.hands(best.rt.stars) + '</div></a>';
   h += '<div class="list" style="margin-top:8px">' + [['#today', "Today's forecasts", 'Live wind, Predictor rating and guides for every spot'], ['#week', '7 day outlook', 'The best spot each day'], ['#sessions', 'Sessions', 'Your sessions and the crew’s, with GPS wave maps'], ['#kings', 'Kings', 'Leaderboards for every break']]
     .map(([u, t, d]) => '<a class="item" href="' + u + '"><div class="main"><div class="t">' + t + '</div><div class="d">' + d + '</div></div><span aria-hidden="true">›</span></a>').join('') + '</div>';
   view.innerHTML = h;
@@ -163,7 +165,7 @@ async function render() {
   tabs.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   titleEl.textContent = TITLES[tab] || 'WindWarrior';
   try {
-    if (k === 'today') viewToday();
+    if (k === 'today') viewToday(arg);
     else if (k === 'week') viewWeek();
     else if (k === 'spot') await viewSpot(arg);
     else if (k === 'day') await WW.viewDay(app, view, arg);

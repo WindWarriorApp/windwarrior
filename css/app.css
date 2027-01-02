@@ -133,3 +133,7 @@ details.how ol{margin:8px 0 0;padding-left:20px}details.how li{margin-bottom:6px
 .av-box{display:inline-flex;flex:0 0 auto}
 .av-box img,.av-box span{flex:0 0 auto}
 .who-text{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}
+
+/* v41: Best today jumps to its spot card */
+.card[id^="card-"]{scroll-margin-top:64px;transition:box-shadow .4s}
+.card.focus{box-shadow:0 0 0 3px #E0A829}
