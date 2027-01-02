@@ -27,7 +27,11 @@ var WW_SPOTS = [
   ['Seal Island', 'Perth', -31.81229, 115.70914, 'Australia/Perth', { reef: 0.6, face: 270 }], // Little Island off Hillarys – offshore, matched when a track passes within 0.6 km
   ['Mettams',     'Perth', -31.86804, 115.75229, 'Australia/Perth', { face: 270 }],
   ['Dutch Inn',   'Perth', -32.00626, 115.75136, 'Australia/Perth', { face: 270 }],
-  ['Swan River',  'Perth', -32.0200,  115.8150,  'Australia/Perth', { r: 4.5, water: 'river' }]  // Melville Water (Point Walter – Attadale – Melville Beach Rd – Lucky Bay); split when pins supplied
+  ['Swan River',  'Perth', -32.0200,  115.8150,  'Australia/Perth', { r: 4.5, water: 'river' }], // Melville Water (Point Walter – Attadale – Melville Beach Rd – Lucky Bay); split when pins supplied
+  // Mauritius – Le Morne outer reef (Kev 2 Jan 2027). Reef breaks: outer-reef wave rule; no tide datum yet.
+  ['Manawa',       'Mauritius', -20.479797, 57.305239, 'Indian/Mauritius', { face: 215, outer: true }], // SW corner of the reef
+  ['Platin Rouge', 'Mauritius', -20.476883, 57.308003, 'Indian/Mauritius', { face: 200, outer: true }], // inner break beside the main pass
+  ['One Eye',      'Mauritius', -20.465933, 57.302456, 'Indian/Mauritius', { face: 250, outer: true }]  // long left below Pointe Sud Ouest
 ];
 var ZONE_KM = 1.5;               // a GPS point belongs to the nearest spot within this (splitting one session across spots)
 var SPLIT_MIN = 15;
@@ -248,6 +252,12 @@ function tzOffsetMin(ms, tz, lon) {
     var startDst = firstSun(y, 9, 2), endDst = firstSun(y, 3, 2); // 2am AEST both (3am AEDT = 2am AEST)
     return (ms >= startDst || ms < endDst) ? 660 : 600;
   }
+  if (tz === 'Indian/Mauritius') return 240;            // UTC+4, no daylight saving
+  if (tz === 'Europe/Oslo') {                              // CET / CEST: last Sun Mar 01:00 UTC → last Sun Oct 01:00 UTC
+    var yy = new Date(ms).getUTCFullYear();
+    function lastSun(yr, mo) { var x = new Date(Date.UTC(yr, mo + 1, 0)); return Date.UTC(yr, mo, x.getUTCDate() - x.getUTCDay(), 1); }
+    return (ms >= lastSun(yy, 2) && ms < lastSun(yy, 9)) ? 120 : 60;
+  }
   return Math.round((lon || 0) / 15) * 60; // rough for 'Other'
 }
 function fmtLocal(ms, off) {
@@ -411,7 +421,7 @@ function paddleRides(points, face, sport) {
 }
 // Sport of an activity: the rider's choice wins; else the watch / Strava type if it says SUP or surf; else windsurf.
 function sportOf(trk, chosen) {
-  if (chosen === 'SUP' || chosen === 'Surf' || chosen === 'Windsurf') return chosen;
+  if (chosen === 'SUP' || chosen === 'Surf' || chosen === 'Windsurf' || chosen === 'Foil') return chosen;   // Foil = wing / tow / prone foil (2 Jan 2027)
   if (trk.sportCode === 37) return 'SUP';
   if (trk.sportCode === 38) return 'Surf';
   var t = String(trk.type || '') + ' ' + String(trk.hint || '');
