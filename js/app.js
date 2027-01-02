@@ -140,6 +140,26 @@ async function viewNews() {
   });
 }
 
+// Admin: who has signed in and what they've done (rpc ww_member_activity – admins only, checked in the database too)
+async function viewActivity() {
+  if (!WW.isAdmin(app)) { view.innerHTML = '<p class="msg err">Admins only.</p>'; return; }
+  const { data, error } = await sb.rpc('ww_member_activity');
+  if (error) { view.innerHTML = '<p class="msg err">' + esc(error.message) + '</p>'; return; }
+  await WW.loadMembers(app);
+  const when = t => t ? new Date(t).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '–';
+  const ago = t => { if (!t) return ''; const h = (Date.now() - new Date(t)) / 36e5; return h < 1 ? 'just now' : h < 24 ? Math.round(h) + ' h ago' : Math.round(h / 24) + ' d ago'; };
+  const rows = data || [], inN = rows.filter(r => r.last_sign_in).length, pushN = rows.filter(r => r.devices).length;
+  view.innerHTML = '<div class="card"><h2 style="font-size:20px;margin-top:0">Member activity</h2><p class="small muted" style="margin:0">' + inN + ' of ' + rows.length + ' members have signed in · ' + pushN + ' with notifications on. Admins only.</p></div>' +
+    rows.map(r => { const m = (app.members && app.members.byId[r.member_id]) || { name: r.name };
+      const bits = [r.sessions ? r.sessions + ' session' + (r.sessions === 1 ? '' : 's') + (r.gps_sessions ? ' (' + r.gps_sessions + ' GPS)' : '') : null, r.uploads ? r.uploads + ' upload' + (r.uploads === 1 ? '' : 's') + ' · last ' + when(r.last_upload) : null,
+        r.news_posts ? r.news_posts + ' news post' + (r.news_posts === 1 ? '' : 's') : null, r.alerts ? r.alerts + ' alert' + (r.alerts === 1 ? '' : 's') + ' set' : null, r.devices ? '🔔 ' + esc(r.device_list || 'notifications on') : null, r.profile_done ? 'profile started' : null].filter(Boolean);
+      return '<a class="card" href="#member-' + r.member_id + '" style="display:flex;gap:12px;align-items:flex-start;color:inherit;text-decoration:none">' + WW.avatarHTML(m, 40) +
+        '<div style="flex:1;min-width:0"><b>' + esc(r.name || '') + '</b>' + (r.role && r.role !== 'member' ? ' <span class="small muted">· ' + (r.role === 'super' ? 'super admin' : 'admin') + '</span>' : '') +
+        '<div class="small">' + (r.last_sign_in ? 'Last signed in ' + when(r.last_sign_in) + ' <span class="muted">(' + ago(r.last_sign_in) + ')</span>' : '<span class="muted">Not signed in yet</span>') + '</div>' +
+        (r.first_sign_in && r.first_sign_in !== r.last_sign_in ? '<div class="small muted">First sign-in ' + when(r.first_sign_in) + '</div>' : '') +
+        (bits.length ? '<div class="small muted" style="margin-top:4px">' + bits.join(' · ') + '</div>' : '') + '</div></a>'; }).join('');
+}
+
 // New post, or edit one (#newpost-<id>). Goes live straight away.
 async function viewNewsEdit(id) {
   const n = id ? ((app.news || []).find(x => x.id === +id) || (await sb.from('news').select('id,title,body,posted_by,photo_url').eq('id', +id).maybeSingle()).data) : null;
@@ -201,7 +221,7 @@ function viewSignIn(msg) {
 async function signOut() { await sb.auth.signOut(); app.user = null; app.member = null; document.getElementById('drawer').hidden = true; viewSignIn({ text: 'Signed out.' }); }
 
 // ---------- router ----------
-const TITLES = { upload: 'Upload tracks', home: 'WindWarrior', today: "Today's Forecasts", week: '7 Day Predictor', sessions: 'Sessions', kings: 'Kings', news: 'News', profile: 'My profile', about: 'About' };
+const TITLES = { activity: 'Member activity', upload: 'Upload tracks', home: 'WindWarrior', today: "Today's Forecasts", week: '7 Day Predictor', sessions: 'Sessions', kings: 'Kings', news: 'News', profile: 'My profile', about: 'About' };
 async function render() {
   if (!app.user) return viewSignIn();
   if (!app.member) {
@@ -209,11 +229,12 @@ async function render() {
     view.innerHTML = '<div class="signin"><img src="assets/logo-sm.png" alt=""><h2>Not a member yet</h2><p class="muted">' + esc(app.user.email) + ' isn’t on the WindWarrior members list. Ask Kev to add you, then sign in again.</p><button class="btn alt" id="so3">Sign out</button></div>';
     document.getElementById('so3').onclick = signOut; return;
   }
+  const al = document.getElementById('admLink'); if (al) al.hidden = !WW.isAdmin(app);
   tabs.hidden = false;
   if (!app.loadedAt || Date.now() - app.loadedAt > 10 * 60e3) { view.innerHTML = '<p class="loading">Loading forecasts…</p>'; await loadCore(); }
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   const [k, ...rest] = h.split('-'), arg = rest.join('-');
-  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', edit: 'sessions', king: 'kings', member: 'kings', memberedit: 'kings', day: 'today', log: 'today', upload: 'sessions', newpost: 'news' }[k] || k;
+  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', edit: 'sessions', king: 'kings', member: 'kings', memberedit: 'kings', day: 'today', log: 'today', upload: 'sessions', newpost: 'news', activity: 'home' }[k] || k;
   tabs.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   titleEl.textContent = TITLES[tab] || 'WindWarrior';
   try {
@@ -231,6 +252,7 @@ async function render() {
     else if (k === 'king') await WW.viewKing(app, view, arg);
     else if (k === 'news') await viewNews();
     else if (k === 'newpost') await viewNewsEdit(arg);
+    else if (k === 'activity') await viewActivity();
     else if (k === 'profile') await viewProfile();
     else if (k === 'member') await WW.viewMember(app, view, arg);
     else if (k === 'memberedit') await WW.viewMemberEdit(app, view, arg);
