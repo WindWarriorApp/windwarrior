@@ -8,6 +8,8 @@ WW.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;
 WW.r = v => v == null || isNaN(v) ? '–' : Math.round(v);
 WW.f1 = v => v == null || isNaN(v) ? '–' : Number(v).toFixed(1);
 WW.slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+WW.isAdmin = app => !!(app && app.member && ['admin', 'super'].includes(app.member.role));   // super = Kev (also manages admins)
+WW.isSuper = app => !!(app && app.member && app.member.role === 'super');
 WW.hands = v => { v = Number(v); if (isNaN(v)) return ''; if (v <= 0) return '🚫'; const f = Math.floor(v); return '👌🏼'.repeat(f) + (v - f >= 0.5 ? '.5' : ''); };
 WW.hr = t => { const m = String(t || '').match(/T(\d\d):(\d\d)/); return m ? +m[1] + (+m[2]) / 60 : null; };
 WW.hhmm = h => String(Math.floor(h)).padStart(2, '0') + String(Math.round((h % 1) * 60)).padStart(2, '0');

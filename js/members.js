@@ -60,13 +60,21 @@ WW.viewMember = async function (app, el, id, opts) {
   h += '<div class="stats3"><div><span>Sessions</span><b>' + (logs.count || 0) + '</b></div><div><span>Waves</span><b>' + (waves.count || 0) + '</b></div><div><span>Crowns</span><b>' + myCrowns.length + '</b></div></div>';
   if (myCrowns.length) h += '<p class="small muted" style="margin-top:8px">👑 ' + esc(myCrowns.join(' · ')) + ' (this season)</p>';
   if (app.member && app.member.id === m.id) h += '<p style="margin-top:12px"><a class="btn alt" href="#profile">Edit my profile</a></p>';
-  else if (app.member && app.member.role === 'admin') h += '<div class="privbox"><b>Admin</b><p style="margin:6px 0"><a class="btn alt" href="#memberedit-' + m.id + '">Edit ' + esc(m.name) + '’s profile</a></p><label for="admAv">Set ' + esc(m.name) + '’s avatar</label><input id="admAv" type="file" accept="image/*"><div id="admMsg"></div></div>';
+  else if (WW.isAdmin(app)) h += '<div class="privbox"><b>Admin</b><p style="margin:6px 0"><a class="btn alt" href="#memberedit-' + m.id + '">Edit ' + esc(m.name) + '’s profile</a></p>' + (WW.isSuper(app) ? '<p style="margin:6px 0"><button type="button" class="btn alt" id="admRole" data-to="' + (m.role === 'admin' ? 'member' : 'admin') + '">' + (m.role === 'admin' ? 'Remove admin' : 'Make ' + esc(m.name) + ' an admin') + '</button></p>' : '') + '<label for="admAv">Set ' + esc(m.name) + '’s avatar</label><input id="admAv" type="file" accept="image/*"><div id="admMsg"></div></div>';
   el.innerHTML = h + '</div>';
   const inp = el.querySelector('#admAv');
   if (inp) inp.onchange = async e => {
     const f = e.target.files[0], msg = el.querySelector('#admMsg'); if (!f) return;
     msg.innerHTML = '<p class="msg">Uploading…</p>';
     try { await setAvatar(app, m, f); await WW.viewMember(app, el, id); } catch (x) { msg.innerHTML = '<p class="msg err">' + esc(x.message || x) + '</p>'; }
+  };
+  const rb = el.querySelector('#admRole');   // super admin only: tap twice to change
+  if (rb) rb.onclick = async () => {
+    if (!rb.dataset.sure) { rb.dataset.sure = '1'; rb.textContent = 'Tap again to confirm'; return; }
+    const msg = el.querySelector('#admMsg'); rb.disabled = true;
+    const { error } = await app.sb.rpc('ww_set_role', { p_member: m.id, p_role: rb.dataset.to });
+    if (error) { msg.innerHTML = '<p class="msg err">' + esc(error.message) + '</p>'; rb.disabled = false; return; }
+    await WW.loadMembers(app, true); await WW.viewMember(app, el, id);
   };
 };
 
@@ -80,7 +88,7 @@ async function resizeAvatar(file) {
   return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.86));
 }
 WW.viewMemberEdit = async function (app, el, id) {
-  if (!(app.member && app.member.role === 'admin')) { el.innerHTML = '<p class="msg err">Only an admin can edit other members’ profiles.</p>'; return; }
+  if (!WW.isAdmin(app)) { el.innerHTML = '<p class="msg err">Only an admin can edit other members’ profiles.</p>'; return; }
   const M = await WW.loadMembers(app, true), m = M.byId[id];
   if (!m) { el.innerHTML = '<p class="msg err">Member not found.</p>'; return; }
   const q = Array.isArray(m.quiver) ? m.quiver : [], home = new Set(m.home_spots || []), sports = new Set(m.sports || ['Windsurf']);
@@ -124,7 +132,7 @@ WW.viewProfileEdit = async function (app, el, regionChips, signOut) {
   const qRow = (x, i) => '<div class="qrow" data-i="' + i + '"><select class="qk">' + QUIVER_KINDS.map(([k, t]) => '<option value="' + k + '"' + (x.kind === k ? ' selected' : '') + '>' + t + '</option>').join('') +
     '</select><input class="qs" value="' + esc(x.size || '') + '" placeholder="e.g. 4.7 or 86" maxlength="20"><button type="button" class="btn alt small-btn qdel" aria-label="Remove">✕</button></div>';
   el.innerHTML = '<div class="card"><div class="who-row">' + '<span id="avBox" class="av-box">' + WW.avatarHTML(me, 72) + '</span>' +
-    '<div class="who-text"><h2 style="font-size:22px;margin:0">' + esc(me.name || '') + '</h2><p class="muted small" style="margin:2px 0 0">' + esc(app.user.email) + (me.role === 'admin' ? ' · admin' : '') + ' – your email is not shown to other members</p></div></div>' +
+    '<div class="who-text"><h2 style="font-size:22px;margin:0">' + esc(me.name || '') + '</h2><p class="muted small" style="margin:2px 0 0">' + esc(app.user.email) + (me.role === 'super' ? ' · super admin' : me.role === 'admin' ? ' · admin' : '') + ' – your email is not shown to other members</p></div></div>' +
     '<label for="avFile">Avatar / photo</label><input id="avFile" type="file" accept="image/*"><div id="avMsg"></div>' +
     '<label for="pBlurb">About you (shown to members, 300 characters)</label><textarea id="pBlurb" rows="3" maxlength="300">' + esc(me.blurb || '') + '</textarea>' +
     '<label>Home breaks</label><div class="chips" id="pHome">' + spots.map(s => '<button type="button" class="chip' + (home.has(s) ? ' on' : '') + '" data-v="' + esc(s) + '">' + esc(WW.spotName(s)) + '</button>').join('') + '</div>' +

@@ -111,7 +111,9 @@ function viewHome() {
 }
 
 async function viewNews() {
-  const { data } = await sb.from('news').select('*').eq('approved', true).order('posted_at', { ascending: false, nullsFirst: false });
+  const { data } = await sb.from('news').select('id,title,body,posted_by,photo_url,posted_at').eq('approved', true).order('posted_at', { ascending: false, nullsFirst: false });
+  app.news = data || [];
+  await WW.loadMembers(app); const who = n => WW.memberByName(app, n.posted_by) || { name: n.posted_by };
   // photo_url: old Glide link (copy in assets/news) or "sb:<path>[|sb:<path>]" = private 'photos' bucket, members only
   const paths = (data || []).flatMap(n => String(n.photo_url || '').split('|').filter(x => x.startsWith('sb:')).map(x => x.slice(3)));
   const signed = {};
@@ -124,7 +126,44 @@ async function viewNews() {
     const k = Math.min(parts.length - 1, im.length), top = im.slice(0, im.length - k), inl = im.slice(im.length - k);
     return top.join('') + parts.map((t, i) => (t ? '<p style="white-space:pre-line">' + esc(t) + '</p>' : '') + (inl[i] || '')).join('');
   };
-  view.innerHTML = (data && data.length ? data.map(n => '<article class="card"><h2 style="font-size:20px">' + esc(n.title) + '</h2><div class="small muted">' + esc(n.posted_by || '') + (n.posted_at ? ' · ' + WW.dmy(n.posted_at, 'Australia/Perth') : '') + '</div>' + post(n) + '</article>').join('') : '<p class="empty">No news yet.</p>');
+  const canEdit = n => WW.isAdmin(app) || (app.member && n.posted_by === app.member.name);
+  view.innerHTML = '<p style="margin:0 0 12px"><a class="btn" href="#newpost">+ New post</a></p>' +
+    (data && data.length ? data.map(n => '<article class="card"><h2 style="font-size:20px">' + esc(n.title) + '</h2><div class="small muted" style="display:flex;align-items:center;gap:8px">' + WW.avatarHTML(who(n), 28) + '<span>' + esc(n.posted_by || '') + (n.posted_at ? ' · ' + WW.dmy(n.posted_at, 'Australia/Perth') : '') + '</span></div>' + post(n) +
+      (canEdit(n) ? '<p class="small" style="margin:10px 0 0;display:flex;gap:14px"><a href="#newpost-' + n.id + '">Edit</a><a href="#" data-hide="' + n.id + '">Remove</a></p>' : '') + '</article>').join('') : '<p class="empty">No news yet.</p>');
+  view.querySelectorAll('[data-hide]').forEach(b => b.onclick = async e => {   // tap twice: no browser dialogs
+    e.preventDefault();
+    if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to remove'; return; }
+    const { error } = await sb.rpc('ww_news_hide', { p_id: +b.dataset.hide });
+    if (error) { b.textContent = error.message; return; }
+    viewNews();
+  });
+}
+
+// New post, or edit one (#newpost-<id>). Goes live straight away.
+async function viewNewsEdit(id) {
+  const n = id ? ((app.news || []).find(x => x.id === +id) || (await sb.from('news').select('id,title,body,posted_by,photo_url').eq('id', +id).maybeSingle()).data) : null;
+  if (id && !n) { view.innerHTML = '<p class="msg err">Post not found.</p>'; return; }
+  const had = n && n.photo_url ? n.photo_url.split('|').filter(Boolean) : [];
+  view.innerHTML = '<div class="card"><h2 style="font-size:20px;margin-top:0">' + (n ? 'Edit post' : 'New post') + '</h2><form class="form" id="npForm">' +
+    '<label for="npTitle">Title</label><input id="npTitle" maxlength="120" required value="' + esc(n ? n.title || '' : '') + '">' +
+    '<label for="npBody">Post</label><textarea id="npBody" rows="8" maxlength="4000">' + esc(n ? n.body || '' : '') + '</textarea>' +
+    (had.length ? '<label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="npKeep" checked style="width:auto"> Keep the ' + had.length + ' photo' + (had.length > 1 ? 's' : '') + ' already on this post</label>' : '') +
+    '<label for="npPics">' + (had.length ? 'Add photos' : 'Photos') + ' (up to 3, optional)</label><input id="npPics" type="file" accept="image/*" multiple>' +
+    '<p class="small muted">Photos show above the text. To place one inside it, put [[photo]] on its own line.</p>' +
+    '<div id="npMsg"></div><button class="btn" type="submit">' + (n ? 'Save' : 'Post to News') + '</button> <a class="btn alt" href="#news">Cancel</a></form></div>';
+  document.getElementById('npForm').onsubmit = async e => {
+    e.preventDefault();
+    const msg = document.getElementById('npMsg'), btn = e.target.querySelector('button[type=submit]'), files = [...document.getElementById('npPics').files];
+    if (files.length > 3) { msg.innerHTML = '<p class="msg err">Up to 3 photos, please.</p>'; return; }
+    btn.disabled = true; msg.innerHTML = '<p class="msg">' + (files.length ? 'Uploading photos…' : 'Saving…') + '</p>';
+    try {
+      const keep = had.length && document.getElementById('npKeep').checked ? had : [];
+      const up = files.length ? (await WW.uploadPhotos(app, files)).map(p => 'sb:' + p) : [];
+      const { error } = await sb.rpc('ww_news_save', { p_id: n ? n.id : null, p_title: document.getElementById('npTitle').value, p_body: document.getElementById('npBody').value, p_photos: keep.concat(up).join('|') });
+      if (error) throw error;
+      location.hash = '#news';
+    } catch (x) { msg.innerHTML = '<p class="msg err">' + esc(x.message || x) + '</p>'; btn.disabled = false; }
+  };
 }
 
 function viewProfile() { return WW.viewProfileEdit(app, view, regionChips, signOut); }
@@ -173,7 +212,7 @@ async function render() {
   if (!app.loadedAt || Date.now() - app.loadedAt > 10 * 60e3) { view.innerHTML = '<p class="loading">Loading forecasts…</p>'; await loadCore(); }
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   const [k, ...rest] = h.split('-'), arg = rest.join('-');
-  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', edit: 'sessions', king: 'kings', member: 'kings', memberedit: 'kings', day: 'today', log: 'today', upload: 'sessions' }[k] || k;
+  const tab = { spot: 'week', session: 'sessions', wave: 'sessions', edit: 'sessions', king: 'kings', member: 'kings', memberedit: 'kings', day: 'today', log: 'today', upload: 'sessions', newpost: 'news' }[k] || k;
   tabs.querySelectorAll('a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   titleEl.textContent = TITLES[tab] || 'WindWarrior';
   try {
@@ -190,6 +229,7 @@ async function render() {
     else if (k === 'kings') await WW.viewKings(app, view);
     else if (k === 'king') await WW.viewKing(app, view, arg);
     else if (k === 'news') await viewNews();
+    else if (k === 'newpost') await viewNewsEdit(arg);
     else if (k === 'profile') await viewProfile();
     else if (k === 'member') await WW.viewMember(app, view, arg);
     else if (k === 'memberedit') await WW.viewMemberEdit(app, view, arg);

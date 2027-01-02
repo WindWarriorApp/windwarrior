@@ -110,7 +110,7 @@ WW.viewSession = async function (app, el, id) {
     h += '<div class="pics">' + pics.map(p => '<figure><a href="' + esc(urls[p] || '#') + '" target="_blank" rel="noopener"><img src="' + esc(urls[p] || '') + '" alt="Session photo by ' + esc(log.rider_name || '') + '"></a>' + (mine ? '<button class="btn alt small-btn" data-delpic="' + esc(p) + '">Remove</button>' : '') + '</figure>').join('') + '</div>';
     if (mine && pics.length < 3) h += '<label for="addPics" class="small">Add photos (up to ' + (3 - pics.length) + ' more)</label><input id="addPics" type="file" accept="image/*" multiple><div id="picMsg"></div>';
   }
-  const admin = app.member && app.member.role === 'admin';
+  const admin = WW.isAdmin(app);
   if (mine || admin) h += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn alt" href="#edit-' + log.id + '">Edit session</a><button class="btn alt" id="delSess" type="button">Delete session</button></div><div id="delBox"></div>';
   h += '</div>';
   if (waves.length) h += '<h3 class="day-head">WAVES</h3><div class="list">' + waves.map(w => '<a class="item" href="#wave-' + encodeURIComponent(w.wave_key) + '"><span class="place"><span class="m" style="background:' + WW.WAVE_COLOURS[(w.wave_no - 1) % 10] + ';color:#fff">' + w.wave_no + '</span></span><div class="main"><div class="t">#' + w.wave_no + ' · ' + esc(WW.spotFull(w.break || w.spot)) + '</div><div class="d">' + r(w.secs) + ' s · ' + r(w.metres) + ' m · ' + f1(w.avg_kn) + ' kn avg · ' + (w.turns || 0) + ' turns</div></div></a>').join('') + '</div>';
@@ -157,7 +157,7 @@ WW.viewSession = async function (app, el, id) {
 WW.viewEditLog = async function (app, el, id) {
   const { data: log } = await app.sb.from('session_logs').select('*').eq('id', id).single();
   if (!log) { el.innerHTML = '<p class="msg err">Session not found.</p>'; return; }
-  const mine = (log.member_email || '').toLowerCase() === app.user.email.toLowerCase(), admin = app.member && app.member.role === 'admin';
+  const mine = (log.member_email || '').toLowerCase() === app.user.email.toLowerCase(), admin = WW.isAdmin(app);
   if (!mine && !admin) { el.innerHTML = '<p class="msg err">You can only edit your own sessions.</p>'; return; }
   const { t } = await loadGps(app, log), gps = !!t || log.source === 'GPS';
   const sp = app.spots.find(s => s.name === log.location) || { tz: 'Australia/Perth' }, p = WW.localParts(log.started_at, sp.tz);
