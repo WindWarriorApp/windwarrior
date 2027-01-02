@@ -58,7 +58,7 @@ WW.viewSessions = async function (app, el) {
   const spots = [...new Set(app.spots.map(s => s.name))];
   let h = '<p style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px"><a class="btn" href="#upload">Upload GPS tracks</a><a class="btn alt" href="#today">Log a session (pick a spot)</a></p><div class="chips" role="group" aria-label="Show">' + [['mine', 'Mine'], ['all', 'Everyone']].map(([k, t]) =>
     '<button class="chip' + (view === k ? ' on' : '') + '" data-pref="sessView" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
-  h += '<div class="chips" role="group" aria-label="Sport">' + [['', 'All sports'], ['Windsurf', 'Windsurf'], ['SUP', 'SUP'], ['Surf', 'Surf']].map(([k, t]) =>
+  h += '<div class="chips" role="group" aria-label="Sport">' + [['', 'All sports'], ['Windsurf', 'Windsurf'], ['Foil', 'Foil'], ['SUP', 'SUP'], ['Surf', 'Surf']].map(([k, t]) =>
     '<button class="chip' + (sport === k ? ' on' : '') + '" data-pref="sessSport" data-val="' + k + '">' + t + '</button>').join('') + '</div>';
   h += '<label for="spotSel" class="small">Spot</label><select id="spotSel" style="margin:4px 0 14px"><option value="">All spots</option>' +
     spots.map(s => '<option' + (s === spot ? ' selected' : '') + ' value="' + esc(s) + '">' + esc(WW.spotFull(s)) + '</option>').join('') + '</select>';

@@ -10,12 +10,13 @@ const LIVE = {
   'Wedge': ['Lancelin (Defence)', 1.0], 'Wedge Island': ['Lancelin (Defence)', 1.0],
   'Red Head': ['Nobbys', 0.88], 'Blacksmiths': ['Nobbys', 0.88], 'Toowoon Bay': ['Norah Head', 1.0],
   '16 Footers': ["Mark's Point", 1.0], 'Valentine': ["Mark's Point", 1.0], 'Croudace Bay': ["Mark's Point", 1.0],
+  'Manawa': ['Plaisance airport', 1.0], 'One Eye': ['Plaisance airport', 1.0],   // Plaisance airport (FIMP) METAR, ~40 km E – estimate only
   'Pinnaroo': ['Swanbourne', 1.0], 'Seal Island': ['Swanbourne', 1.0], 'Mettams': ['Swanbourne', 1.0], 'Dutch Inn': ['Swanbourne', 1.0], 'Swan River': ['Swanbourne', 0.9]
 };
 const DISPLAY = { 'Dutch Inn': 'Dutchies', 'Pinnaroo': 'Pinnaroo Point', 'Green Head': 'Centre Break', 'Wedge': 'Back Beach', 'Wedge Island': 'Wedge Island' };
 WW.spotName = n => DISPLAY[n] || n;
 // Break name + its location (Kev 1 Jan 2027): Centre Break · Green Head, Back Beach · Wedge, Wedge Island · Wedge
-const AREA = { 'Green Head': 'Green Head', 'Wedge': 'Wedge', 'Wedge Island': 'Wedge', 'Muddies': 'Old Bar, North Coast', 'Toowoon Bay': 'Central Coast' };
+const AREA = { 'Green Head': 'Green Head', 'Wedge': 'Wedge', 'Wedge Island': 'Wedge', 'Muddies': 'Old Bar, North Coast', 'Manawa': 'Le Morne', 'One Eye': 'Le Morne', 'Toowoon Bay': 'Central Coast' };
 WW.spotArea = (n, region) => AREA[n] || region || '';
 WW.spotFull = n => AREA[n] ? WW.spotName(n) + ' · ' + AREA[n] : WW.spotName(n);
 
@@ -268,6 +269,13 @@ function parseObs(name, data) {
       const t = String(o.local_date_time_full || '');
       return { t, day: t.slice(0, 8), h: +t.slice(8, 10) + (+t.slice(10, 12)) / 60, kn: o.wind_spd_kt, gust: o.gust_kt, deg: WW.deg(o.wind_dir) };
     }).filter(o => o.kn != null);
+  }
+  if (Array.isArray(data) && data.length && data[0].icaoId) {          // airport METAR (aviationweather.gov JSON, times UTC) – Plaisance, Mauritius
+    const tz = { FIMP: 'Indian/Mauritius' }[data[0].icaoId] || 'UTC';
+    return data.slice().sort((a, b) => b.obsTime - a.obsTime).filter(o => o.wspd != null).map(o => {
+      const p = WW.localParts(o.obsTime * 1000, tz);
+      return { t: p.y + p.m + p.d + p.H + p.M, day: p.y + p.m + p.d, h: +p.H + (+p.M) / 60, kn: +o.wspd, gust: o.wgst != null ? +o.wgst : null, deg: typeof o.wdir === 'number' ? o.wdir : null };
+    });
   }
   if (data.wlatest != null || data.wspeed != null) {                     // LMYC (Mark's Point) steelSeries
     const now = WW.localParts(Date.now(), 'Australia/Sydney');

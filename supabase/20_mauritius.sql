@@ -1,0 +1,17 @@
+-- 20_mauritius.sql (2 Jan 2027, Kev): Mauritius tab – Manawa (Le Morne); Norway tab waits for its spot.
+-- Sports there: Sail, Foil (prone tow-boogie + wing), Surf. Facing ~215° (SSW–SW) is a stand-in until locals fill the spot doc.
+insert into public.spots (name, region, kind, lat, lon, fc_lat, fc_lon, marine_lat, marine_lon, tz, cell, facing, tide_offset, sort, options, rules_notes, active)
+values ('Manawa', 'Mauritius', 'Ocean', -20.479797, 57.305239, -20.479797, 57.305239, -20.479797, 57.305239,
+  'Indian/Mauritius', 'sea', 215, 0, 40, '{}', 'Le Morne outer reef, SW corner. Stand-in facing rules (reef faces ~215°) – locals to confirm.', true)
+on conflict (name) do update set lat = excluded.lat, lon = excluded.lon, fc_lat = excluded.fc_lat, fc_lon = excluded.fc_lon,
+  marine_lat = excluded.marine_lat, marine_lon = excluded.marine_lon, region = excluded.region, tz = excluded.tz, facing = excluded.facing, sort = excluded.sort, rules_notes = excluded.rules_notes;
+-- satellite backdrop from Kev's grid capture (bounds N,S,W,E)
+insert into public.spot_maps (spot, bounds, map_image) values ('Manawa', '-20.464130,-20.484301,57.299865,57.324932', 'manawa.jpg')
+on conflict (spot) do update set bounds = excluded.bounds, map_image = excluded.map_image;
+-- Kings board (placeholder title – Kev to name)
+insert into public.boards (name, title, kind, sort, region, sports) values ('Manawa', 'King of Manawa', 'Waves', 40, 'Mauritius', '{Windsurf,Foil,Surf}')
+on conflict (name) do update set region = excluded.region, sports = excluded.sports, sort = excluded.sort;
+-- live wind: Plaisance airport METAR (public aviation weather, ~40 km E of Le Morne) – shown as an estimate
+insert into public.live_stations (name, feed_url) values ('Plaisance airport', 'https://aviationweather.gov/api/data/metar?ids=FIMP&format=json&hours=8')
+on conflict (name) do update set feed_url = excluded.feed_url;
+select public.ww_fetch('forecast') as forecast_queued, public.ww_fetch('live') as live_queued;

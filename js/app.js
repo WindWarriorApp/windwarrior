@@ -3,8 +3,9 @@
 const { esc } = WW;
 const C = window.WW_CONFIG;
 const sb = supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
-const REGIONS = ['Cervantes', 'Newcastle', 'Perth'];
-const REGION_LABEL = { Cervantes: 'Cervantes', Newcastle: 'Newcastle', Perth: 'Perth Metro' };
+const REGIONS = ['Cervantes', 'Newcastle', 'Perth', 'Mauritius', 'Norway'];
+const REGION_LABEL = { Cervantes: 'Cervantes', Newcastle: 'Newcastle', Perth: 'Perth Metro', Mauritius: 'Mauritius', Norway: 'Norway' };
+const SOON = r => !app.spots.some(s => s.region === r) ? '<p class="empty">' + esc(REGION_LABEL[r] || r) + ' spots are coming soon.</p>' : null;   // a coast with no spots yet (Norway, 2 Jan 2027)
 const OLD_REGION = { West: 'Cervantes', East: 'Newcastle' };
 
 const AREA_OR = s => WW.spotArea(s.name, REGION_LABEL[s.region] || s.region);
@@ -59,7 +60,7 @@ function spotCard(s, d) {
 function viewToday(focus) {
   const r = app.region(), list = app.spots.filter(s => s.region === r && F(s.name));
   const upd = Object.values(app.fc).filter(x => x.feed === 'wind').map(x => x.fetched_at).sort().pop();
-  view.innerHTML = regionChips() + (r === 'Cervantes' ? WW.buoyStrip(app.fc) : '') + (list.length ? list.map(s => spotCard(s, 0)).join('') : '<p class="empty">Forecasts are loading – try again in a minute.</p>') +
+  view.innerHTML = regionChips() + (r === 'Cervantes' ? WW.buoyStrip(app.fc) : '') + (list.length ? list.map(s => spotCard(s, 0)).join('') : SOON(r) || '<p class="empty">Forecasts are loading – try again in a minute.</p>') +
     (upd ? '<p class="small muted" style="text-align:center">Forecast updated ' + new Date(upd).toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) + ' · model data, Open-Meteo · live gauges, BOM</p>' : '');
   const c = focus && document.getElementById('card-' + encodeURIComponent(focus));   // #today-<spot>: jump to that spot's card
   if (c) requestAnimationFrame(() => { c.scrollIntoView({ block: 'start' }); c.classList.add('focus'); setTimeout(() => c.classList.remove('focus'), 2500); });
@@ -67,7 +68,7 @@ function viewToday(focus) {
 
 function viewWeek() {
   const r = app.region(), list = app.spots.filter(s => s.region === r && F(s.name));
-  if (!list.length) { view.innerHTML = regionChips() + '<p class="empty">No forecasts yet.</p>'; return; }
+  if (!list.length) { view.innerHTML = regionChips() + (SOON(r) || '<p class="empty">No forecasts yet.</p>'); return; }
   const days = WW.days(F(list[0].name));
   let h = regionChips();
   days.forEach((day, d) => {

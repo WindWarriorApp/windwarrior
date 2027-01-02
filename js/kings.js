@@ -50,15 +50,15 @@ async function load(app) {
 }
 
 // Windsurf / SUP / Surf each get their own boards (speed boards are windsurf only)
-const SPORT_LABEL = { Windsurf: 'Sail', SUP: 'SUP', Surf: 'Surf' };
+const SPORT_LABEL = { Windsurf: 'Sail', Foil: 'Foil', SUP: 'SUP', Surf: 'Surf' };
 const titleOf = (b, sp) => (b.titles && b.titles[sp]) || b.title;
 const sportsOf = b => (b.sports && b.sports.length ? b.sports : ['Windsurf']);
-const sportChips = (sp, list) => '<div class="chips" role="group" aria-label="Sport">' + (list || ['Windsurf', 'SUP', 'Surf']).map(k => '<button class="chip' + (sp === k ? ' on' : '') + '" data-pref="kingSport" data-val="' + k + '">' + SPORT_LABEL[k] + '</button>').join('') + '</div>';
+const sportChips = (sp, list) => '<div class="chips" role="group" aria-label="Sport">' + (list || ['Windsurf', 'Foil', 'SUP', 'Surf']).map(k => '<button class="chip' + (sp === k ? ' on' : '') + '" data-pref="kingSport" data-val="' + k + '">' + SPORT_LABEL[k] + '</button>').join('') + '</div>';
 const bySport = (rows, sp) => rows.filter(x => (x.sport || 'Windsurf') === sp);
 // Season crowns for profile cards: {riderLower: ['Title (Sport)', ...]} – the King points leader of each board
 WW.kingsCrowns = async function (app) {
   const all = await load(app), res = {};
-  ['Windsurf', 'SUP', 'Surf'].forEach(sp => {
+  ['Windsurf', 'Foil', 'SUP', 'Surf'].forEach(sp => {
     const W = bySport(all.W, sp), S = bySport(all.S, sp);
     all.boards.filter(b => sportsOf(b).includes(sp) && b.kind !== 'Speed').forEach(b => {
       const top = compute(b, W, S, 'season').out[0][1][0]; if (!top) return;
